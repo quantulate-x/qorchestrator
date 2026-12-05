@@ -134,6 +134,8 @@ jobs:
           grep -q "data_words:" target/elixir-generated/qci.ex
           grep -q "pointer_count:" target/elixir-generated/job.ex
           grep -q "value_type: :uint32" target/elixir-generated/qci.ex
+          grep -q "enumerants: [" target/elixir-generated/job.ex
+          grep -q 'name: "queued", code_order: 0' target/elixir-generated/job.ex
       - uses: erlef/setup-beam@v1
         with:
           elixir-version: "1.17.3"
