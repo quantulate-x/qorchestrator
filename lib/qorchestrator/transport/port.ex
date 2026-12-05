@@ -70,8 +70,9 @@ defmodule QOrchestrator.Transport.Port do
     {request_id, next_id} = allocate_request_id(state.next_request_id, state.pending)
 
     case state.codec.encode_request(request, request_id) do
-      {:ok, payload} when is_binary(payload) and byte_size(payload) > 0 and
-                             byte_size(payload) <= @max_frame_bytes ->
+      {:ok, payload}
+      when is_binary(payload) and byte_size(payload) > 0 and
+             byte_size(payload) <= @max_frame_bytes ->
         case Port.command(state.port, payload) do
           true ->
             timer = Process.send_after(self(), {:request_timeout, request_id}, timeout)
@@ -165,3 +166,4 @@ defmodule QOrchestrator.Transport.Port do
     end)
   end
 end
+
