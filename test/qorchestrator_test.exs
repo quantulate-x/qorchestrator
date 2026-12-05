@@ -235,3 +235,66 @@ defmodule QOrchestratorTest do
     end
   end
 end
+
+
+defmodule QOrchestrator.TestPortCodec do
+  @behaviour QOrchestrator.Transport.Codec
+
+  @impl true
+  def encode_request(payload, request_id) when is_binary(payload) do
+    {:ok, <<request_id::unsigned-big-64, payload::binary>>}
+  end
+
+  @impl true
+  def decode_reply(<<request_id::unsigned-big-64, payload::binary>>) do
+    {:ok, request_id, payload}
+  end
+
+  def decode_reply(_), do: {:error, :invalid_test_frame}
+end
+
+defmodule QOrchestrator.TransportPortTest do
+  use ExUnit.Case, async: false
+
+  alias QOrchestrator.Transport.Port, as: SidecarPort
+
+  test "serializes writes and correlates packet-4 replies" do
+    executable = System.find_executable("cat")
+    assert executable
+
+    name = String.to_atom("qorch_port_#{System.unique_integer([:positive])}")
+    {:ok, pid} =
+      SidecarPort.start_link(
+        name: name,
+        executable: executable,
+        codec: QOrchestrator.TestPortCodec
+      )
+
+    on_exit(fn ->
+      if Process.alive?(pid), do: GenServer.stop(pid)
+    end)
+
+    assert {:ok, "alpha"} = SidecarPort.request(name, "alpha")
+    assert {:ok, "beta"} = SidecarPort.request(name, "beta")
+  end
+
+  test "returns a typed timeout when the sidecar does not reply" do
+    executable = System.find_executable("sleep")
+    assert executable
+
+    name = String.to_atom("qorch_slow_port_#{System.unique_integer([:positive])}")
+    {:ok, pid} =
+      SidecarPort.start_link(
+        name: name,
+        executable: executable,
+        args: ["2"],
+        codec: QOrchestrator.TestPortCodec
+      )
+
+    on_exit(fn ->
+      if Process.alive?(pid), do: GenServer.stop(pid)
+    end)
+
+    assert {:error, :timeout} = SidecarPort.request(name, "no-reply", 20)
+  end
+end
