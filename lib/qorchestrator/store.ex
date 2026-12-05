@@ -11,6 +11,7 @@ defmodule QOrchestrator.Store do
   def get(server, id), do: GenServer.call(server, {:get, id})
   def all(server), do: GenServer.call(server, :all)
 
+  @impl true
   def init(opts) do
     path = Keyword.fetch!(opts, :path)
     table = Keyword.get(opts, :table, __MODULE__.Table)
@@ -22,6 +23,7 @@ defmodule QOrchestrator.Store do
     end
   end
 
+  @impl true
   def handle_call({:put, %Job{} = job}, _from, state) do
     reply =
       case :dets.insert(state.table, {job.id, job}) do
