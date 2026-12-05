@@ -50,10 +50,15 @@ jobs:
         run: |
           mkdir -p /tmp/ecapnp-generated
           capnp compile \
+            -o/tmp/otp_libs/ecapnp-0.2/bin/capnpc-erl \
+            --src-prefix=schemas \
+            schemas/qci.capnp
+          capnp compile \
+            -I schemas \
             -I /tmp/qci-schema/schemas \
             -o/tmp/otp_libs/ecapnp-0.2/bin/capnpc-erl \
             --src-prefix=schemas \
-            schemas/qci.capnp schemas/job.capnp
+            schemas/job.capnp
           test -s /tmp/ecapnp-generated/qci_capnp.erl
           test -s /tmp/ecapnp-generated/job_capnp.erl
           test -s qci_capnp.beam
