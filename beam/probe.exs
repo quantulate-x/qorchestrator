@@ -43,12 +43,12 @@ true = :ecapnp.get(:imaginary, amplitude_1) == 0.5
 
 {:ok, beam_reply} = :ecapnp.set_root(:"JobReply", :job_capnp)
 :ok = :ecapnp.set(:protocolVersion, 1, beam_reply)
-{:ok, beam_result} = :ecapnp.init(:result, :"JobResult", beam_reply)
+beam_result = :ecapnp.init(:result, :"JobResult", beam_reply)
 :ok = :ecapnp.set(:jobId, "beam-statevector-fixture", beam_result)
 :ok = :ecapnp.set(:backendId, "cpu.statevector", beam_result)
 :ok = :ecapnp.set(:elapsedNanos, 456, beam_result)
 
-{:ok, beam_payload} = :ecapnp.init(:payload, :"ResultPayload", beam_result)
+beam_payload = :ecapnp.init(:payload, :"ResultPayload", beam_result)
 :ok =
   :ecapnp.set(
     {:stateVector,
