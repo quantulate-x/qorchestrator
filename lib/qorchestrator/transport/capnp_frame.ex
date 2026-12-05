@@ -54,7 +54,7 @@ defmodule QOrchestrator.Transport.CapnpFrame do
           segment_data::binary>> = rest
 
         segment_words =
-          for <<words::unsigned-little-32 <- size_table :: binary>>, do: words
+          for <<words::unsigned-little-32 <- size_table::binary>>, do: words
 
         expected_data_bytes = Enum.sum(segment_words) * 8
 
