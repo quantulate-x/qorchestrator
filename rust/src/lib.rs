@@ -3,6 +3,8 @@
 //! The QCI schema is vendored from the exact revision in `../schemas/qci.commit`.
 //! Keep this crate limited to wire types; execution adapters belong in a separate layer.
 
+pub mod transport;
+
 pub mod qci_capnp {
     include!(concat!(env!("OUT_DIR"), "/qci_capnp.rs"));
 }
