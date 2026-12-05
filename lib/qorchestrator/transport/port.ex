@@ -18,7 +18,7 @@ defmodule QOrchestrator.Transport.Port do
   @max_frame_bytes 64 * 1024 * 1024
   @max_request_id 0xFFFF_FFFF_FFFF_FFFF
 
-  defstruct [:port, :codec, :request_timeout, :next_request_id, pending: %{}]
+  defstruct [:port, :codec, :next_request_id, pending: %{}]
 
   def start_link(opts) do
     name = Keyword.get(opts, :name, __MODULE__)
@@ -61,7 +61,6 @@ defmodule QOrchestrator.Transport.Port do
      %__MODULE__{
        port: port,
        codec: codec,
-       request_timeout: Keyword.get(opts, :request_timeout, 5_000),
        next_request_id: 1
      }}
   end
