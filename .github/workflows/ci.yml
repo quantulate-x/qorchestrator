@@ -10,6 +10,47 @@ permissions:
   contents: read
 
 jobs:
+  beam-capnp-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Cap'n Proto compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y capnproto
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.17.3"
+          otp-version: "27.2"
+      - name: Fetch pinned ecapnp prototype
+        run: |
+          mkdir -p /tmp/otp_libs
+          git init /tmp/otp_libs/ecapnp-0.2
+          git -C /tmp/otp_libs/ecapnp-0.2 remote add origin https://github.com/kaos/ecapnp.git
+          git -C /tmp/otp_libs/ecapnp-0.2 fetch --depth=1 origin aadcea9edce74cfdc50f1671de0751e44e048f0f
+          git -C /tmp/otp_libs/ecapnp-0.2 checkout FETCH_HEAD
+      - name: Compile Erlang Cap'n Proto runtime
+        run: |
+          cd /tmp/otp_libs/ecapnp-0.2
+          mkdir -p ebin
+          erlc -W0 -I include -o ebin src/*.erl
+          cp src/ecapnp.app.src ebin/ecapnp.app
+      - name: Generate and compile BEAM bindings for QCI and QOrchestrator
+        env:
+          ERL_LIBS: /tmp/otp_libs
+          ECAPNP_TO_ERL: /tmp/ecapnp-generated
+        run: |
+          mkdir -p /tmp/ecapnp-generated
+          capnp compile \
+            -I /tmp/qci-schema/schemas \
+            -o/tmp/otp_libs/ecapnp-0.2/bin/capnpc-erl \
+            --src-prefix=schemas \
+            schemas/qci.capnp schemas/job.capnp
+          test -s /tmp/ecapnp-generated/qci_capnp.erl
+          test -s /tmp/ecapnp-generated/job_capnp.erl
+          test -s qci_capnp.beam
+          test -s job_capnp.beam
+
   test:
     runs-on: ubuntu-latest
     steps:
