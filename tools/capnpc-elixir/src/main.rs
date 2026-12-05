@@ -1,5 +1,6 @@
 use capnp::message::ReaderOptions;
 use capnp::schema_capnp::{code_generator_request, field, node, type_};
+use std::collections::HashMap;
 use std::error::Error;
 use std::fs;
 use std::io::{self, Read};
@@ -13,6 +14,13 @@ struct TypeInfo {
     name: String,
     kind: &'static str,
     layout: Option<StructLayout>,
+    enumerants: Vec<EnumValue>,
+}
+
+#[derive(Debug)]
+struct EnumValue {
+    name: String,
+    code_order: u16,
 }
 
 #[derive(Debug)]
@@ -55,6 +63,11 @@ fn run() -> Result<(), Box<dyn Error>> {
     let message = capnp::serialize::read_message(&mut cursor, ReaderOptions::new())?;
     let request = message.get_root::<code_generator_request::Reader>()?;
     let nodes = request.get_nodes()?;
+    let all_nodes = nodes.iter().collect::<Vec<_>>();
+    let parent_by_id = all_nodes
+        .iter()
+        .map(|schema_node| (schema_node.get_id(), schema_node.get_scope_id()))
+        .collect::<HashMap<_, _>>();
 
     for requested_file in request.get_requested_files()? {
         let file_id = requested_file.get_id();
@@ -62,17 +75,21 @@ fn run() -> Result<(), Box<dyn Error>> {
         let output_path = generated_path(&filename)?;
 
         let mut types = Vec::new();
-        for schema_node in nodes.iter() {
-            if schema_node.get_scope_id() != file_id {
+        for schema_node in &all_nodes {
+            if !belongs_to_file(schema_node.get_scope_id(), file_id, &parent_by_id) {
                 continue;
             }
 
-            let (kind, layout) = match schema_node.which()? {
-                node::Struct(structure) => ("struct", Some(read_struct_layout(structure)?)),
-                node::Enum(_) => ("enum", None),
-                node::Interface(_) => ("interface", None),
-                node::Const(_) => ("const", None),
-                node::Annotation(_) => ("annotation", None),
+            let (kind, layout, enumerants) = match schema_node.which()? {
+                node::Struct(structure) => {
+                    ("struct", Some(read_struct_layout(structure)?), Vec::new())
+                }
+                node::Enum(enumeration) => {
+                    ("enum", None, read_enum_values(enumeration)?)
+                }
+                node::Interface(_) => ("interface", None, Vec::new()),
+                node::Const(_) => ("const", None, Vec::new()),
+                node::Annotation(_) => ("annotation", None, Vec::new()),
                 node::File(()) => continue,
             };
 
@@ -82,6 +99,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                 name,
                 kind,
                 layout,
+                enumerants,
             });
         }
 
@@ -94,6 +112,43 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
 
     Ok(())
+}
+
+fn belongs_to_file(
+    scope_id: u64,
+    file_id: u64,
+    parent_by_id: &HashMap<u64, u64>,
+) -> bool {
+    let mut current = scope_id;
+
+    for _ in 0..=parent_by_id.len() {
+        if current == file_id {
+            return true;
+        }
+
+        match parent_by_id.get(&current) {
+            Some(parent_id) => current = *parent_id,
+            None => return false,
+        }
+    }
+
+    false
+}
+
+fn read_enum_values(
+    enumeration: node::enum_::Reader<'_>,
+) -> Result<Vec<EnumValue>, Box<dyn Error>> {
+    let mut values = Vec::new();
+
+    for enumerant in enumeration.get_enumerants()? {
+        values.push(EnumValue {
+            name: enumerant.get_name()?.to_str()?.to_owned(),
+            code_order: enumerant.get_code_order(),
+        });
+    }
+
+    values.sort_by_key(|value| value.code_order);
+    Ok(values)
 }
 
 fn read_struct_layout(structure: node::struct_::Reader<'_>) -> Result<StructLayout, Box<dyn Error>> {
@@ -225,7 +280,15 @@ fn render_module(filename: &str, file_id: u64, types: &[TypeInfo]) -> String {
             output.push_str("nil");
         }
 
-        output.push_str("},\n");
+        output.push_str("}, enumerants: [");
+        for enumerant in &schema_type.enumerants {
+            output.push_str(&format!(
+                "%{{name: {}, code_order: {}}}, ",
+                elixir_string(&enumerant.name),
+                enumerant.code_order
+            ));
+        }
+        output.push_str("]},\n");
     }
 
     output.push_str("  ]\n");
@@ -308,6 +371,7 @@ mod tests {
             id: 0xabcd,
             name: "Circuit".to_owned(),
             kind: "struct",
+            enumerants: Vec::new(),
             layout: Some(StructLayout {
                 data_words: 2,
                 pointer_count: 1,
