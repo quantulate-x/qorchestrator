@@ -2,6 +2,10 @@
 beam_submit_fixture_path = List.first(optional_submit_path) || "/tmp/beam-submit.bin"
 beam_cancel_fixture_path = Enum.at(optional_submit_path, 1) || "/tmp/beam-cancel.bin"
 beam_status_fixture_path = Enum.at(optional_submit_path, 2) || "/tmp/beam-status.bin"
+beam_accepted_path = Enum.at(optional_submit_path, 3) || "/tmp/beam-accepted.bin"
+beam_job_status_path = Enum.at(optional_submit_path, 4) || "/tmp/beam-job-status.bin"
+beam_rejected_path = Enum.at(optional_submit_path, 5) || "/tmp/beam-rejected.bin"
+beam_unavailable_path = Enum.at(optional_submit_path, 6) || "/tmp/beam-unavailable.bin"
 
 rust_bytes = File.read!(rust_fixture_path)
 {:ok, rust_segments, <<>>} = :ecapnp_message.read(rust_bytes)
@@ -95,4 +99,37 @@ _ = :ecapnp.set({:cancel, [{:jobId, "beam-cancel-fixture"}]}, beam_cancel)
 _ = :ecapnp.set({:queryStatus, [{:jobId, "beam-status-fixture"}]}, beam_status)
 :ok = File.write(beam_status_fixture_path, :ecapnp_message.write(beam_status))
 
-IO.puts("BEAM decoded Rust fixtures and encoded submit/cancel/queryStatus requests and state-vector result for Rust")
+
+{:ok, accepted_reply} = :ecapnp.set_root(:"JobReply", :job_capnp)
+:ok = :ecapnp.set(:protocolVersion, 1, accepted_reply)
+accepted = :ecapnp.init(:accepted, :"JobAccepted", accepted_reply)
+:ok = :ecapnp.set(:jobId, "beam-accepted-fixture", accepted)
+:ok = :ecapnp.set(:state, :queued, accepted)
+:ok = File.write(beam_accepted_path, :ecapnp_message.write(accepted_reply))
+
+{:ok, status_reply} = :ecapnp.set_root(:"JobReply", :job_capnp)
+:ok = :ecapnp.set(:protocolVersion, 1, status_reply)
+status = :ecapnp.init(:status, :"JobStatus", status_reply)
+:ok = :ecapnp.set(:jobId, "beam-job-status-fixture", status)
+:ok = :ecapnp.set(:state, :retryWait, status)
+:ok = :ecapnp.set(:attempt, 2, status)
+:ok = :ecapnp.set(:maxAttempts, 5, status)
+:ok = :ecapnp.set(:updatedAtUnixMs, 1_800_000_000_123, status)
+:ok = :ecapnp.set(:errorMessage, "transient backend failure", status)
+:ok = File.write(beam_job_status_path, :ecapnp_message.write(status_reply))
+
+{:ok, rejected_reply} = :ecapnp.set_root(:"JobReply", :job_capnp)
+:ok = :ecapnp.set(:protocolVersion, 1, rejected_reply)
+rejected = :ecapnp.init(:rejected, :"JobRejected", rejected_reply)
+:ok = :ecapnp.set(:code, :queueFull, rejected)
+:ok = :ecapnp.set(:message, "bounded queue is full", rejected)
+:ok = File.write(beam_rejected_path, :ecapnp_message.write(rejected_reply))
+
+{:ok, unavailable_reply} = :ecapnp.set_root(:"JobReply", :job_capnp)
+:ok = :ecapnp.set(:protocolVersion, 1, unavailable_reply)
+unavailable = :ecapnp.init(:resultUnavailable, :"JobResultUnavailable", unavailable_reply)
+:ok = :ecapnp.set(:reason, :notCompleted, unavailable)
+:ok = :ecapnp.set(:message, "job has not completed", unavailable)
+:ok = File.write(beam_unavailable_path, :ecapnp_message.write(unavailable_reply))
+
+IO.puts("BEAM encoded accepted/status/rejected/resultUnavailable replies for Rust")
