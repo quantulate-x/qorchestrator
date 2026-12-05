@@ -100,7 +100,7 @@ Cancellation kills the local task process. It cannot guarantee rollback of exter
 - QOrchestrator manages job lifecycle, retry, cancellation, and worker supervision around those components.
 - q9x remains the user-facing CLI composition layer.
 
-The current `QOrchestrator.Executor` is still an integration seam, not yet a runtime QPlanner/QSim bridge. `QOrchestrator.Transport.Port` is an injectable transport owner; it deliberately requires a codec implementation and does not bundle the unqualified `ecapnp` prototype. The Rust sidecar and production Cap'n Proto codec remain blocked on a vetted BEAM binding strategy or a separately specified BEAM-safe envelope. JSON and Erlang External Term Format are not introduced as wire fallbacks.
+The current `QOrchestrator.Executor` is still an integration seam, not yet a runtime QPlanner/QSim bridge. `QOrchestrator.Transport.Port` is an injectable transport owner; it deliberately requires a codec implementation and does not bundle the unqualified `ecapnp` prototype. The Rust sidecar and production Cap'n Proto codec remain blocked on a vetted BEAM binding strategy or a separately specified BEAM-safe envelope. `QOrchestrator.Transport.CapnpFrame` now validates the standard Cap'n Proto segment table, segment count, aggregate body length, truncation, and trailing bytes before a schema reader is invoked; this is framing validation, not a substitute for pointer/traversal validation. JSON and Erlang External Term Format are not introduced as wire fallbacks.
 
 ## Development
 
