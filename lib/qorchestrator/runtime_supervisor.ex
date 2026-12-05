@@ -17,6 +17,7 @@ defmodule QOrchestrator.RuntimeSupervisor do
          Application.get_env(:qorchestrator, :executor, QOrchestrator.Executor.Unconfigured),
        max_concurrency:
          Application.get_env(:qorchestrator, :max_concurrency, System.schedulers_online()),
+       max_queue_size: Application.get_env(:qorchestrator, :max_queue_size, 10_000),
        retry_base_ms: Application.get_env(:qorchestrator, :retry_base_ms, 100)}
     ]
 
