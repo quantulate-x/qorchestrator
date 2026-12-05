@@ -185,6 +185,7 @@ defmodule QOrchestratorTest do
 
     old_scheduler = Process.whereis(scheduler_name)
     old_task_supervisor = Process.whereis(task_supervisor_name)
+
     {:ok, job} =
       Job.new(
         "supervisor-recovery",
@@ -200,13 +201,16 @@ defmodule QOrchestratorTest do
     assert eventually(fn ->
              new_scheduler = Process.whereis(scheduler_name)
              new_task_supervisor = Process.whereis(task_supervisor_name)
+
              is_pid(new_scheduler) and new_scheduler != old_scheduler and
                is_pid(new_task_supervisor) and new_task_supervisor != old_task_supervisor
            end)
 
     assert_receive {:worker_started, "supervisor-recovery", 2}, 1_000
+
     assert eventually(fn ->
              {:ok, recovered} = Scheduler.get(scheduler_name, "supervisor-recovery")
+
              recovered.status == :completed and recovered.attempt == 2 and
                recovered.result == :recovered_after_restart
            end)
