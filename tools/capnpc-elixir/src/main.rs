@@ -280,7 +280,7 @@ fn render_module(filename: &str, file_id: u64, types: &[TypeInfo]) -> String {
             output.push_str("nil");
         }
 
-        output.push_str("}, enumerants: [");
+        output.push_str(", enumerants: [");
         for enumerant in &schema_type.enumerants {
             output.push_str(&format!(
                 "%{{name: {}, code_order: {}}}, ",
