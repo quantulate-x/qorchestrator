@@ -13,8 +13,10 @@ defmodule QOrchestrator.RuntimeSupervisor do
        name: QOrchestrator.Scheduler,
        store: QOrchestrator.Store.Table,
        task_supervisor: QOrchestrator.TaskSupervisor,
-       executor: Application.get_env(:qorchestrator, :executor, QOrchestrator.Executor.Unconfigured),
-       max_concurrency: Application.get_env(:qorchestrator, :max_concurrency, System.schedulers_online()),
+       executor:
+         Application.get_env(:qorchestrator, :executor, QOrchestrator.Executor.Unconfigured),
+       max_concurrency:
+         Application.get_env(:qorchestrator, :max_concurrency, System.schedulers_online()),
        retry_base_ms: Application.get_env(:qorchestrator, :retry_base_ms, 100)}
     ]
 
