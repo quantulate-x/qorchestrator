@@ -19,7 +19,7 @@ QOrchestrator owns job lifecycle and coordination. It does not implement quantum
 The first vertical slice is a **single-node** OTP application:
 
 - `QOrchestrator.Store` persists Elixir job terms in a local DETS table and synchronizes writes.
-- `QOrchestrator.Scheduler` maintains a bounded in-memory dispatch queue and tracks active task monitors.
+- `QOrchestrator.Scheduler` enforces both an active-task limit and a maximum pending-queue length, rejecting new submissions with `:queue_full` when backpressured.
 - `QOrchestrator.RuntimeSupervisor` uses `:one_for_all` for the Task.Supervisor and Scheduler. If the scheduler fails, the task supervisor is restarted too, terminating its in-flight tasks before the scheduler reconstructs work from persisted records.
 - A running job is recovered as queued. Its attempt count is retained and the next dispatch increments it.
 - A retry is persisted as `:retry_wait`; the retry timer is reconstructed as immediate queued work after a process restart.
@@ -35,6 +35,7 @@ Set the executor adapter and scheduler limits in application configuration:
 config :qorchestrator,
   executor: MyApp.QSimExecutor,
   max_concurrency: 8,
+  max_queue_size: 10_000,
   retry_base_ms: 100
 ```
 
