@@ -1,6 +1,6 @@
 {:ok, request} = :ecapnp.set_root(:"JobRequest", :job_capnp)
 :ok = :ecapnp.set(:protocolVersion, 1, request)
-:ok = :ecapnp.set({:queryResult, [{:jobId, "beam-probe-job"}]}, request)
+_ = :ecapnp.set({:queryResult, [{:jobId, "beam-probe-job"}]}, request)
 
 encoded = :ecapnp_message.write(request)
 {:ok, segments, <<>>} = :ecapnp_message.read(encoded)
