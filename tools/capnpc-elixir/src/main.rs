@@ -366,27 +366,39 @@ mod tests {
     }
 
     #[test]
-    fn generated_metadata_contains_struct_layout_and_field_offsets() {
-        let types = [TypeInfo {
-            id: 0xabcd,
-            name: "Circuit".to_owned(),
-            kind: "struct",
-            enumerants: Vec::new(),
-            layout: Some(StructLayout {
-                data_words: 2,
-                pointer_count: 1,
-                discriminant_count: 1,
-                discriminant_offset: 0,
-                fields: vec![FieldInfo {
-                    name: "numQubits".to_owned(),
+    fn generated_metadata_contains_struct_layout_fields_and_enumerants() {
+        let types = [
+            TypeInfo {
+                id: 0xabcd,
+                name: "Circuit".to_owned(),
+                kind: "struct",
+                enumerants: Vec::new(),
+                layout: Some(StructLayout {
+                    data_words: 2,
+                    pointer_count: 1,
+                    discriminant_count: 1,
+                    discriminant_offset: 0,
+                    fields: vec![FieldInfo {
+                        name: "numQubits".to_owned(),
+                        code_order: 0,
+                        discriminant: u16::MAX,
+                        kind: "slot",
+                        offset: Some(3),
+                        value_type: Some("uint32"),
+                    }],
+                }),
+            },
+            TypeInfo {
+                id: 0xbcde,
+                name: "JobState".to_owned(),
+                kind: "enum",
+                layout: None,
+                enumerants: vec![EnumValue {
+                    name: "queued".to_owned(),
                     code_order: 0,
-                    discriminant: u16::MAX,
-                    kind: "slot",
-                    offset: Some(3),
-                    value_type: Some("uint32"),
                 }],
-            }),
-        }];
+            },
+        ];
 
         let source = render_module("schemas/qci.capnp", 0x1234, &types);
 
@@ -396,5 +408,7 @@ mod tests {
         assert!(source.contains("name: \"numQubits\""));
         assert!(source.contains("offset: 3"));
         assert!(source.contains("value_type: :uint32"));
+        assert!(source.contains("name: \"queued\", code_order: 0"));
     }
+}
 }
