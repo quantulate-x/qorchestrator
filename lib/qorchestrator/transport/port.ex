@@ -166,4 +166,3 @@ defmodule QOrchestrator.Transport.Port do
     end)
   end
 end
-
