@@ -25,6 +25,10 @@ defmodule QOrchestrator.Scheduler do
       raise ArgumentError, "max_concurrency must be a positive integer"
     end
 
+    unless is_integer(retry_base_ms) and retry_base_ms >= 0 do
+      raise ArgumentError, "retry_base_ms must be a non-negative integer"
+    end
+
     jobs = Store.all(store)
 
     recovered =
@@ -124,6 +128,10 @@ defmodule QOrchestrator.Scheduler do
     {:noreply, %{next | active: Map.delete(next.active, ref)} |> dispatch()}
   end
 
+  def handle_info({ref, _late_result}, state) when is_reference(ref) do
+    {:noreply, state}
+  end
+
   def handle_info({:DOWN, ref, :process, _pid, reason}, state) do
     case Map.pop(state.active, ref) do
       {nil, _active} ->
@@ -192,7 +200,8 @@ defmodule QOrchestrator.Scheduler do
     if job.attempt < job.max_attempts do
       retrying = Job.transition(job, :retry_wait, error: reason)
       :ok = Store.put(state.store, retrying)
-      delay = state.retry_base_ms * trunc(:math.pow(2, job.attempt - 1))
+      exponent = min(job.attempt - 1, 16)
+      delay = min(state.retry_base_ms * trunc(:math.pow(2, exponent)), 60_000)
       Process.send_after(self(), {:retry_ready, job.id}, delay)
       state
     else
