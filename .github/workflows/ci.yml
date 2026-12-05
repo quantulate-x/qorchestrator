@@ -63,6 +63,11 @@ jobs:
           test -s /tmp/ecapnp-generated/job_capnp.erl
           test -s qci_capnp.beam
           test -s job_capnp.beam
+      - name: Exercise generated BEAM bindings from Elixir
+        env:
+          ERL_LIBS: /tmp/otp_libs
+        run: |
+          elixir -pa /tmp/otp_libs/ecapnp-0.2/ebin -pa . beam/probe.exs
 
   test:
     runs-on: ubuntu-latest
