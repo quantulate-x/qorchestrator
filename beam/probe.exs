@@ -221,7 +221,7 @@ external = :ecapnp.init(:external, :"ExternalResultPayload", :ecapnp.init(:paylo
 :ok = :ecapnp.set(:artifactId, "artifact-opaque-001", external)
 :ok = :ecapnp.set(:byteLength, 4096, external)
 :ok = :ecapnp.set(:sha256, :binary.copy(<<0xAB>>, 32), external)
-:ok = :ecapnp.set(:codecId, "application/vnd.quantulatex.test-v1", external)
+:ok = :ecapnp.set(:codecId, "application/vnd.quosep.test-v1", external)
 :ok = File.write(beam_external_path, :ecapnp_message.write(external_reply))
 
 IO.puts("BEAM encoded control and all result payload variants for Rust")
