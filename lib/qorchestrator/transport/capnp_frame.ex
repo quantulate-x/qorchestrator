@@ -49,6 +49,7 @@ defmodule QOrchestrator.Transport.CapnpFrame do
 
       true ->
         size_table_bytes = segment_count * 4
+
         <<size_table::binary-size(size_table_bytes), _padding::binary-size(padding_words * 4),
           segment_data::binary>> = rest
 
