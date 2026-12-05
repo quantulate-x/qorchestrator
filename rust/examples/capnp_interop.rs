@@ -19,6 +19,35 @@ fn write_request(path: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+
+fn write_statevector_reply(path: &str) -> Result<(), Box<dyn Error>> {
+    let mut message = capnp::message::Builder::new_default();
+    {
+        let mut reply = message.init_root::<job_capnp::job_reply::Builder>();
+        reply.set_protocol_version(1);
+
+        let mut result = reply.reborrow().init_result();
+        result.set_job_id("rust-statevector-fixture");
+        result.set_backend_id("cpu.statevector");
+        result.set_elapsed_nanos(123);
+
+        let mut amplitudes = result
+            .reborrow()
+            .init_payload()
+            .init_state_vector()
+            .init_amplitudes(2);
+        amplitudes.reborrow().get(0).set_real(1.0);
+        amplitudes.reborrow().get(0).set_imaginary(0.0);
+        amplitudes.reborrow().get(1).set_real(0.0);
+        amplitudes.reborrow().get(1).set_imaginary(0.5);
+    }
+
+    let mut bytes = Vec::new();
+    capnp::serialize::write_message(&mut bytes, &message)?;
+    fs::write(path, bytes)?;
+    Ok(())
+}
+
 fn read_request(path: &str) -> Result<(), Box<dyn Error>> {
     let bytes = fs::read(path)?;
     let reader = capnp::serialize::read_message(
@@ -51,6 +80,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     match args.get(1).map(String::as_str) {
         Some("write") => write_request(args.get(2).ok_or("missing output path")?),
         Some("read") => read_request(args.get(2).ok_or("missing input path")?),
-        _ => Err("usage: capnp_interop (write|read) PATH".into()),
+        Some("write-statevector") => write_statevector_reply(args.get(2).ok_or("missing output path")?),
+        _ => Err("usage: capnp_interop (write|read|write-statevector) PATH".into()),
     }
 }
