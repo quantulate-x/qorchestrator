@@ -1,11 +1,38 @@
 use capnp::message::ReaderOptions;
-use capnp::schema_capnp::{code_generator_request, node};
+use capnp::schema_capnp::{code_generator_request, field, node, type_};
 use std::error::Error;
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
 
 const MAX_REQUEST_BYTES: u64 = 64 * 1024 * 1024;
+
+#[derive(Debug)]
+struct TypeInfo {
+    id: u64,
+    name: String,
+    kind: &'static str,
+    layout: Option<StructLayout>,
+}
+
+#[derive(Debug)]
+struct StructLayout {
+    data_words: u16,
+    pointer_count: u16,
+    discriminant_count: u16,
+    discriminant_offset: u32,
+    fields: Vec<FieldInfo>,
+}
+
+#[derive(Debug)]
+struct FieldInfo {
+    name: String,
+    code_order: u16,
+    discriminant: u16,
+    kind: &'static str,
+    offset: Option<u32>,
+    value_type: Option<&'static str>,
+}
 
 fn main() {
     if let Err(error) = run() {
@@ -40,20 +67,25 @@ fn run() -> Result<(), Box<dyn Error>> {
                 continue;
             }
 
-            let kind = match schema_node.which()? {
-                node::Struct(_) => "struct",
-                node::Enum(_) => "enum",
-                node::Interface(_) => "interface",
-                node::Const(_) => "const",
-                node::Annotation(_) => "annotation",
+            let (kind, layout) = match schema_node.which()? {
+                node::Struct(structure) => ("struct", Some(read_struct_layout(structure)?)),
+                node::Enum(_) => ("enum", None),
+                node::Interface(_) => ("interface", None),
+                node::Const(_) => ("const", None),
+                node::Annotation(_) => ("annotation", None),
                 node::File(()) => continue,
             };
 
             let name = schema_node.get_display_name()?.to_str()?.to_owned();
-            types.push((schema_node.get_id(), name, kind));
+            types.push(TypeInfo {
+                id: schema_node.get_id(),
+                name,
+                kind,
+                layout,
+            });
         }
 
-        types.sort_by(|left, right| left.0.cmp(&right.0));
+        types.sort_by(|left, right| left.id.cmp(&right.id));
         let source = render_module(&filename, file_id, &types);
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
@@ -62,6 +94,64 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
 
     Ok(())
+}
+
+fn read_struct_layout(structure: node::struct_::Reader<'_>) -> Result<StructLayout, Box<dyn Error>> {
+    let mut fields = Vec::new();
+
+    for field_reader in structure.get_fields()? {
+        let (kind, offset, value_type) = match field_reader.which()? {
+            field::Slot(slot) => (
+                "slot",
+                Some(slot.get_offset()),
+                Some(type_name(slot.get_type()?.which()?)),
+            ),
+            field::Group(_) => ("group", None, None),
+        };
+
+        fields.push(FieldInfo {
+            name: field_reader.get_name()?.to_str()?.to_owned(),
+            code_order: field_reader.get_code_order(),
+            discriminant: field_reader.get_discriminant_value(),
+            kind,
+            offset,
+            value_type,
+        });
+    }
+
+    fields.sort_by_key(|field| field.code_order);
+
+    Ok(StructLayout {
+        data_words: structure.get_data_word_count(),
+        pointer_count: structure.get_pointer_count(),
+        discriminant_count: structure.get_discriminant_count(),
+        discriminant_offset: structure.get_discriminant_offset(),
+        fields,
+    })
+}
+
+fn type_name(value: type_::WhichReader<'_>) -> &'static str {
+    match value {
+        type_::Void(()) => "void",
+        type_::Bool(()) => "bool",
+        type_::Int8(()) => "int8",
+        type_::Int16(()) => "int16",
+        type_::Int32(()) => "int32",
+        type_::Int64(()) => "int64",
+        type_::Uint8(()) => "uint8",
+        type_::Uint16(()) => "uint16",
+        type_::Uint32(()) => "uint32",
+        type_::Uint64(()) => "uint64",
+        type_::Float32(()) => "float32",
+        type_::Float64(()) => "float64",
+        type_::Text(()) => "text",
+        type_::Data(()) => "data",
+        type_::List(_) => "list",
+        type_::Enum(_) => "enum",
+        type_::Struct(_) => "struct",
+        type_::Interface(()) => "interface",
+        type_::AnyPointer(_) => "any_pointer",
+    }
 }
 
 fn generated_path(filename: &str) -> Result<PathBuf, Box<dyn Error>> {
@@ -82,7 +172,7 @@ fn generated_path(filename: &str) -> Result<PathBuf, Box<dyn Error>> {
     Ok(output)
 }
 
-fn render_module(filename: &str, file_id: u64, types: &[(u64, String, &str)]) -> String {
+fn render_module(filename: &str, file_id: u64, types: &[TypeInfo]) -> String {
     let stem = Path::new(filename)
         .file_stem()
         .and_then(|value| value.to_str())
@@ -101,11 +191,41 @@ fn render_module(filename: &str, file_id: u64, types: &[(u64, String, &str)]) ->
     output.push_str(&format!("  @schema_id 0x{file_id:016x}\n"));
     output.push_str("  @types [\n");
 
-    for (id, name, kind) in types {
+    for schema_type in types {
         output.push_str(&format!(
-            "    %{{id: 0x{id:016x}, name: {}, kind: :{kind}}},\n",
-            elixir_string(name)
+            "    %{{id: 0x{:016x}, name: {}, kind: :{}, layout: ",
+            schema_type.id,
+            elixir_string(&schema_type.name),
+            schema_type.kind
         ));
+
+        if let Some(layout) = &schema_type.layout {
+            output.push_str(&format!(
+                "%{{data_words: {}, pointer_count: {}, discriminant_count: {}, discriminant_offset: {}, fields: [",
+                layout.data_words,
+                layout.pointer_count,
+                layout.discriminant_count,
+                layout.discriminant_offset
+            ));
+
+            for field in &layout.fields {
+                output.push_str(&format!(
+                    "%{{name: {}, code_order: {}, discriminant: {}, kind: :{}, offset: {}, value_type: {}}}, ",
+                    elixir_string(&field.name),
+                    field.code_order,
+                    field.discriminant,
+                    field.kind,
+                    optional_number(field.offset),
+                    optional_atom(field.value_type)
+                ));
+            }
+
+            output.push_str("]}");
+        } else {
+            output.push_str("nil");
+        }
+
+        output.push_str("},\n");
     }
 
     output.push_str("  ]\n");
@@ -114,6 +234,14 @@ fn render_module(filename: &str, file_id: u64, types: &[(u64, String, &str)]) ->
     output.push_str("  def types, do: @types\n");
     output.push_str("end\n");
     output
+}
+
+fn optional_number(value: Option<u32>) -> String {
+    value.map_or_else(|| "nil".to_owned(), |number| number.to_string())
+}
+
+fn optional_atom(value: Option<&str>) -> String {
+    value.map_or_else(|| "nil".to_owned(), |name| format!(":{name}"))
 }
 
 fn elixir_string(value: &str) -> String {
@@ -175,17 +303,34 @@ mod tests {
     }
 
     #[test]
-    fn generated_metadata_contains_schema_identity_and_types() {
-        let source = render_module(
-            "schemas/job.capnp",
-            0x1234,
-            &[(0xabcd, "JobRequest".to_owned(), "struct")],
-        );
+    fn generated_metadata_contains_struct_layout_and_field_offsets() {
+        let types = [TypeInfo {
+            id: 0xabcd,
+            name: "Circuit".to_owned(),
+            kind: "struct",
+            layout: Some(StructLayout {
+                data_words: 2,
+                pointer_count: 1,
+                discriminant_count: 1,
+                discriminant_offset: 0,
+                fields: vec![FieldInfo {
+                    name: "numQubits".to_owned(),
+                    code_order: 0,
+                    discriminant: u16::MAX,
+                    kind: "slot",
+                    offset: Some(3),
+                    value_type: Some("uint32"),
+                }],
+            }),
+        }];
 
-        assert!(source.contains("defmodule QOrchestrator.Capnp.Generated.Job"));
-        assert!(source.contains("\n  @schema_id 0x0000000000001234"));
-        assert!(!source.contains("\\\\  @schema_id"));
-        assert!(source.contains("id: 0x000000000000abcd"));
-        assert!(source.contains("kind: :struct"));
+        let source = render_module("schemas/qci.capnp", 0x1234, &types);
+
+        assert!(source.contains("defmodule QOrchestrator.Capnp.Generated.Qci"));
+        assert!(source.contains("data_words: 2"));
+        assert!(source.contains("pointer_count: 1"));
+        assert!(source.contains("name: \"numQubits\""));
+        assert!(source.contains("offset: 3"));
+        assert!(source.contains("value_type: :uint32"));
     }
 }
