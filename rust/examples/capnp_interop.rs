@@ -36,7 +36,7 @@ fn read_request(path: &str) -> Result<(), Box<dyn Error>> {
             let control = control?;
             let job_id = control.get_job_id()?;
             if job_id != "beam-to-rust-fixture" {
-                return Err(format!("unexpected job id: {job_id}").into());
+                return Err(format!("unexpected job id: {job_id:?}").into());
             }
         }
         _ => return Err("expected queryResult request".into()),
