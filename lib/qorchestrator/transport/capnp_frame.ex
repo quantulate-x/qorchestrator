@@ -27,11 +27,11 @@ defmodule QOrchestrator.Transport.CapnpFrame do
         {:error, :truncated_segment_count}
 
       true ->
-        validate_segment_table(message, max_segments)
+        validate_segment_table(message, max_segments, max_bytes)
     end
   end
 
-  defp validate_segment_table(<<count_minus_one::unsigned-little-32, rest::binary>>, max_segments) do
+  defp validate_segment_table(<<count_minus_one::unsigned-little-32, rest::binary>>, max_segments, max_bytes) do
     segment_count = count_minus_one + 1
     padding_words = rem(count_minus_one, 2)
     table_bytes = (segment_count + padding_words) * 4
@@ -54,7 +54,7 @@ defmodule QOrchestrator.Transport.CapnpFrame do
         expected_data_bytes = Enum.sum(segment_words) * 8
 
         cond do
-          expected_data_bytes > @default_max_bytes ->
+          expected_data_bytes > max_bytes ->
             {:error, :segment_data_too_large}
 
           byte_size(segment_data) < expected_data_bytes ->
