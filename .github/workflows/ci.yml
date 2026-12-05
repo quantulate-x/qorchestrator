@@ -24,10 +24,15 @@ jobs:
           git -C /tmp/qci-schema remote add origin https://github.com/quantulate-x/qci.git
           git -C /tmp/qci-schema fetch --depth=1 origin "$(cat schemas/qci.commit)"
           git -C /tmp/qci-schema checkout FETCH_HEAD
+      - name: Verify vendored QCI schema pin
+        run: cmp schemas/qci.capnp /tmp/qci-schema/schemas/qci.capnp
       - name: Validate job protocol schema
         run: |
           mkdir -p /tmp/qorchestrator-capnp
           capnp compile -I /tmp/qci-schema/schemas -oc++:/tmp/qorchestrator-capnp schemas/job.capnp
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compile generated Rust protocol bindings
+        run: cargo check --manifest-path rust/Cargo.toml
       - uses: erlef/setup-beam@v1
         with:
           elixir-version: "1.17.3"
