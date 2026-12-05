@@ -337,7 +337,7 @@ fn read_result_payload(path: &str, variant: &str) -> Result<(), Box<dyn Error>> 
                 || value.get_artifact_id()? != "artifact-opaque-001"
                 || value.get_byte_length() != 4096
                 || digest.len() != 32 || digest.iter().any(|byte| *byte != 0xAB)
-                || value.get_codec_id()? != "application/vnd.quantulatex.test-v1"
+                || value.get_codec_id()? != "application/vnd.quosep.test-v1"
             { return Err("unexpected external payload".into()); }
         }
         _ => return Err(format!("unexpected result payload: {variant}").into()),
