@@ -149,7 +149,7 @@ fn type_name(value: type_::WhichReader<'_>) -> &'static str {
         type_::List(_) => "list",
         type_::Enum(_) => "enum",
         type_::Struct(_) => "struct",
-        type_::Interface(()) => "interface",
+        type_::Interface(_) => "interface",
         type_::AnyPointer(_) => "any_pointer",
     }
 }
