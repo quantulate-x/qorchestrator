@@ -49,18 +49,13 @@ beam_result = :ecapnp.init(:result, :"JobResult", beam_reply)
 :ok = :ecapnp.set(:elapsedNanos, 456, beam_result)
 
 beam_payload = :ecapnp.init(:payload, :"ResultPayload", beam_result)
-:ok =
-  :ecapnp.set(
-    {:stateVector,
-     [
-       {:amplitudes,
-        [
-          [{:real, 0.5}, {:imaginary, 0.0}],
-          [{:real, 0.0}, {:imaginary, -0.5}]
-        ]}
-     ]},
-    beam_payload
-  )
+beam_statevector = :ecapnp.init(:stateVector, :"StateVectorResult", beam_payload)
+:ok = :ecapnp.set(:amplitudes, 2, beam_statevector)
+[amplitude_0, amplitude_1] = :ecapnp.get(:amplitudes, beam_statevector)
+:ok = :ecapnp.set(:real, 0.5, amplitude_0)
+:ok = :ecapnp.set(:imaginary, 0.0, amplitude_0)
+:ok = :ecapnp.set(:real, 0.0, amplitude_1)
+:ok = :ecapnp.set(:imaginary, -0.5, amplitude_1)
 
 :ok = File.write(beam_statevector_fixture_path, :ecapnp_message.write(beam_reply))
 
