@@ -12,6 +12,14 @@ beam_shot_results_path = Enum.at(optional_submit_path, 9) || "/tmp/beam-shot-res
 beam_shot_counts_path = Enum.at(optional_submit_path, 10) || "/tmp/beam-shot-counts.bin"
 beam_external_path = Enum.at(optional_submit_path, 11) || "/tmp/beam-external.bin"
 
+
+# The pinned third-party parser reports incomplete segment tables and bodies
+# as continuations. Keep these cases in CI; production must still apply an
+# outer byte-size cap before calling this parser.
+{:cont, _} = :ecapnp_message.read(<<0, 0>>)
+{:cont, _} = :ecapnp_message.read(<<0::little-32, 4::little-32>>)
+{:cont, _} = :ecapnp_message.read(<<0xFFFF_FFFF::little-32>>)
+
 rust_bytes = File.read!(rust_fixture_path)
 {:ok, rust_segments, <<>>} = :ecapnp_message.read(rust_bytes)
 {:ok, rust_request} = :ecapnp.get_root(:"JobRequest", :job_capnp, rust_segments)
