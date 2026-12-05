@@ -10,11 +10,8 @@ defmodule QOrchestrator.Scheduler do
 
   def submit(server, %Job{} = job), do: GenServer.call(server, {:submit, job})
   def cancel(server, id), do: GenServer.call(server, {:cancel, id})
-  def get(server, id), do: Store.get(Keyword.fetch!(server_opts(server), :store), id)
+  def get(server, id), do: GenServer.call(server, {:get, id})
   def stats(server), do: GenServer.call(server, :stats)
-
-  defp server_opts(server) when is_pid(server), do: GenServer.call(server, :configuration)
-  defp server_opts(server), do: GenServer.call(server, :configuration)
 
   @impl true
   def init(opts) do
@@ -80,7 +77,7 @@ defmodule QOrchestrator.Scheduler do
 
   def handle_call({:cancel, id}, _from, state) do
     case Store.get(state.store, id) do
-      {:ok, %Job{status: status} = job} when status in [:completed, :failed, :cancelled] ->
+      {:ok, %Job{status: status}} when status in [:completed, :failed, :cancelled] ->
         {:reply, {:error, :terminal_job}, state}
 
       {:ok, job} ->
@@ -105,6 +102,10 @@ defmodule QOrchestrator.Scheduler do
     end
   end
 
+  def handle_call({:get, id}, _from, state) do
+    {:reply, Store.get(state.store, id), state}
+  end
+
   def handle_call(:stats, _from, state) do
     {:reply,
      %{
@@ -112,10 +113,6 @@ defmodule QOrchestrator.Scheduler do
        active: map_size(state.active),
        max_concurrency: state.max_concurrency
      }, state}
-  end
-
-  def handle_call(:configuration, _from, state) do
-    {:reply, [store: state.store], state}
   end
 
   @impl true
