@@ -12,6 +12,8 @@ defmodule QOrchestrator.RuntimeSupervisor do
     scheduler = Keyword.get(opts, :scheduler_name, QOrchestrator.Scheduler)
     store = Keyword.get(opts, :store, QOrchestrator.Store.Server)
 
+    transport_opts = Keyword.get(opts, :transport, Application.get_env(:qorchestrator, :sidecar))
+
     children = [
       {Task.Supervisor, name: task_supervisor},
       {QOrchestrator.Scheduler,
@@ -43,6 +45,13 @@ defmodule QOrchestrator.RuntimeSupervisor do
            Application.get_env(:qorchestrator, :retry_base_ms, 100)
          )}
     ]
+
+    children =
+      if transport_opts do
+        children ++ [{QOrchestrator.Transport.Supervisor, transport_opts}]
+      else
+        children
+      end
 
     Supervisor.init(children, strategy: :one_for_all, max_restarts: 10, max_seconds: 10)
   end
