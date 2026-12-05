@@ -2,23 +2,38 @@ defmodule QOrchestrator.RuntimeSupervisor do
   use Supervisor
 
   def start_link(opts \\ []) do
-    Supervisor.start_link(__MODULE__, opts, name: __MODULE__)
+    name = Keyword.get(opts, :name, __MODULE__)
+    Supervisor.start_link(__MODULE__, opts, name: name)
   end
 
   @impl true
-  def init(_opts) do
+  def init(opts) do
+    task_supervisor = Keyword.get(opts, :task_supervisor_name, QOrchestrator.TaskSupervisor)
+    scheduler = Keyword.get(opts, :scheduler_name, QOrchestrator.Scheduler)
+    store = Keyword.get(opts, :store, QOrchestrator.Store.Server)
+
     children = [
-      {Task.Supervisor, name: QOrchestrator.TaskSupervisor},
+      {Task.Supervisor, name: task_supervisor},
       {QOrchestrator.Scheduler,
-       name: QOrchestrator.Scheduler,
-       store: QOrchestrator.Store.Server,
-       task_supervisor: QOrchestrator.TaskSupervisor,
+       name: scheduler,
+       store: store,
+       task_supervisor: task_supervisor,
        executor:
-         Application.get_env(:qorchestrator, :executor, QOrchestrator.Executor.Unconfigured),
+         Keyword.get(
+           opts,
+           :executor,
+           Application.get_env(:qorchestrator, :executor, QOrchestrator.Executor.Unconfigured)
+         ),
        max_concurrency:
-         Application.get_env(:qorchestrator, :max_concurrency, System.schedulers_online()),
-       max_queue_size: Application.get_env(:qorchestrator, :max_queue_size, 10_000),
-       retry_base_ms: Application.get_env(:qorchestrator, :retry_base_ms, 100)}
+         Keyword.get(
+           opts,
+           :max_concurrency,
+           Application.get_env(:qorchestrator, :max_concurrency, System.schedulers_online())
+         ),
+       max_queue_size:
+         Keyword.get(opts, :max_queue_size, Application.get_env(:qorchestrator, :max_queue_size, 10_000)),
+       retry_base_ms:
+         Keyword.get(opts, :retry_base_ms, Application.get_env(:qorchestrator, :retry_base_ms, 100))}
     ]
 
     Supervisor.init(children, strategy: :one_for_all, max_restarts: 10, max_seconds: 10)
