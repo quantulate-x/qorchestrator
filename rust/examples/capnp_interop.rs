@@ -191,6 +191,60 @@ fn read_control_request(path: &str, expect_cancel: bool) -> Result<(), Box<dyn E
     Ok(())
 }
 
+
+fn read_reply_control(path: &str, variant: &str) -> Result<(), Box<dyn Error>> {
+    let bytes = fs::read(path)?;
+    let reader = capnp::serialize::read_message(
+        &mut Cursor::new(bytes),
+        capnp::message::ReaderOptions::new(),
+    )?;
+    let reply = reader.get_root::<job_capnp::job_reply::Reader>()?;
+    if reply.get_protocol_version() != 1 {
+        return Err("unexpected protocol version".into());
+    }
+    match (variant, reply.which()?) {
+        ("accepted", job_capnp::job_reply::Which::Accepted(value)) => {
+            let value = value?;
+            if value.get_job_id()? != "beam-accepted-fixture"
+                || value.get_state()? != job_capnp::job_state::Queued
+            {
+                return Err("unexpected accepted reply".into());
+            }
+        }
+        ("status", job_capnp::job_reply::Which::Status(value)) => {
+            let value = value?;
+            if value.get_job_id()? != "beam-job-status-fixture"
+                || value.get_state()? != job_capnp::job_state::RetryWait
+                || value.get_attempt() != 2
+                || value.get_max_attempts() != 5
+                || value.get_updated_at_unix_ms() != 1_800_000_000_123
+                || value.get_error_message()? != "transient backend failure"
+            {
+                return Err("unexpected status reply".into());
+            }
+        }
+        ("rejected", job_capnp::job_reply::Which::Rejected(value)) => {
+            let value = value?;
+            if value.get_code()? != job_capnp::rejection_code::QueueFull
+                || value.get_message()? != "bounded queue is full"
+            {
+                return Err("unexpected rejected reply".into());
+            }
+        }
+        ("unavailable", job_capnp::job_reply::Which::ResultUnavailable(value)) => {
+            let value = value?;
+            if value.get_reason()? != job_capnp::result_unavailable_reason::NotCompleted
+                || value.get_message()? != "job has not completed"
+            {
+                return Err("unexpected resultUnavailable reply".into());
+            }
+        }
+        _ => return Err(format!("unexpected JobReply variant: {variant}").into()),
+    }
+    println!("Rust decoded BEAM Cap'n Proto JobReply.{variant}");
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = env::args().collect();
     match args.get(1).map(String::as_str) {
@@ -199,12 +253,16 @@ fn main() -> Result<(), Box<dyn Error>> {
         Some("read-submit") => read_submit_request(args.get(2).ok_or("missing input path")?),
         Some("read-cancel") => read_control_request(args.get(2).ok_or("missing input path")?, true),
         Some("read-status") => read_control_request(args.get(2).ok_or("missing input path")?, false),
+        Some("read-accepted") => read_reply_control(args.get(2).ok_or("missing input path")?, "accepted"),
+        Some("read-job-status") => read_reply_control(args.get(2).ok_or("missing input path")?, "status"),
+        Some("read-rejected") => read_reply_control(args.get(2).ok_or("missing input path")?, "rejected"),
+        Some("read-unavailable") => read_reply_control(args.get(2).ok_or("missing input path")?, "unavailable"),
         Some("write-statevector") => {
             write_statevector_reply(args.get(2).ok_or("missing output path")?)
         }
         Some("read-statevector") => {
             read_statevector_reply(args.get(2).ok_or("missing input path")?)
         }
-        _ => Err("usage: capnp_interop (write|read|read-submit|read-cancel|read-status|write-statevector|read-statevector) PATH".into()),
+        _ => Err("usage: capnp_interop (write|read|read-submit|read-cancel|read-status|read-accepted|read-job-status|read-rejected|read-unavailable|write-statevector|read-statevector) PATH".into()),
     }
 }
