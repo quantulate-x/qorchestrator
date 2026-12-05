@@ -72,7 +72,7 @@ jobs:
         env:
           ERL_LIBS: /tmp/otp_libs
         run: |
-          elixir -pa /tmp/otp_libs/ecapnp-0.2/ebin -pa . beam/probe.exs /tmp/rust-request.bin /tmp/beam-request.bin /tmp/rust-statevector.bin /tmp/beam-statevector.bin /tmp/beam-submit.bin /tmp/beam-cancel.bin /tmp/beam-status.bin /tmp/beam-accepted.bin /tmp/beam-job-status.bin /tmp/beam-rejected.bin /tmp/beam-unavailable.bin
+          elixir -pa /tmp/otp_libs/ecapnp-0.2/ebin -pa . beam/probe.exs /tmp/rust-request.bin /tmp/beam-request.bin /tmp/rust-statevector.bin /tmp/beam-statevector.bin /tmp/beam-submit.bin /tmp/beam-cancel.bin /tmp/beam-status.bin /tmp/beam-accepted.bin /tmp/beam-job-status.bin /tmp/beam-rejected.bin /tmp/beam-unavailable.bin /tmp/beam-trajectory.bin /tmp/beam-stabilizer.bin /tmp/beam-shot-results.bin /tmp/beam-shot-counts.bin /tmp/beam-external.bin
       - name: Verify BEAM-to-Rust protocol fixtures
         run: |
           cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- read /tmp/beam-request.bin
@@ -84,6 +84,11 @@ jobs:
           cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- read-job-status /tmp/beam-job-status.bin
           cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- read-rejected /tmp/beam-rejected.bin
           cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- read-unavailable /tmp/beam-unavailable.bin
+          cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- read-trajectory /tmp/beam-trajectory.bin
+          cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- read-stabilizer /tmp/beam-stabilizer.bin
+          cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- read-shot-results /tmp/beam-shot-results.bin
+          cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- read-shot-counts /tmp/beam-shot-counts.bin
+          cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- read-external /tmp/beam-external.bin
 
   test:
     runs-on: ubuntu-latest
