@@ -15,7 +15,9 @@ defmodule QOrchestrator.Job do
   @type status :: :queued | :running | :retry_wait | :completed | :failed | :cancelled
   @type t :: %__MODULE__{}
 
-  def new(id, payload, opts \\ []) when is_binary(id) and byte_size(id) > 0 do
+  def new(id, payload, opts \\ [])
+
+  def new(id, payload, opts) when is_binary(id) and byte_size(id) > 0 do
     now = System.system_time(:millisecond)
     max_attempts = Keyword.get(opts, :max_attempts, 3)
 
