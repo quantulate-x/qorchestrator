@@ -50,7 +50,7 @@ beam_result = :ecapnp.init(:result, :"JobResult", beam_reply)
 
 beam_payload = :ecapnp.init(:payload, :"ResultPayload", beam_result)
 beam_statevector = :ecapnp.init(:stateVector, :"StateVectorResult", beam_payload)
-:ok = :ecapnp.set(:amplitudes, 2, beam_statevector)
+_ = :ecapnp.set(:amplitudes, 2, beam_statevector)
 [amplitude_0, amplitude_1] = :ecapnp.get(:amplitudes, beam_statevector)
 :ok = :ecapnp.set(:real, 0.5, amplitude_0)
 :ok = :ecapnp.set(:imaginary, 0.0, amplitude_0)
