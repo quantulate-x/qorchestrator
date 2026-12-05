@@ -1,5 +1,7 @@
  [rust_fixture_path, beam_fixture_path, statevector_fixture_path, beam_statevector_fixture_path | optional_submit_path] = System.argv()
 beam_submit_fixture_path = List.first(optional_submit_path) || "/tmp/beam-submit.bin"
+beam_cancel_fixture_path = Enum.at(optional_submit_path, 1) || "/tmp/beam-cancel.bin"
+beam_status_fixture_path = Enum.at(optional_submit_path, 2) || "/tmp/beam-status.bin"
 
 rust_bytes = File.read!(rust_fixture_path)
 {:ok, rust_segments, <<>>} = :ecapnp_message.read(rust_bytes)
@@ -82,4 +84,15 @@ beam_backend = :ecapnp.init(:backendSelection, :"BackendSelection", beam_submiss
 _ = :ecapnp.set({:automatic, []}, beam_backend)
 :ok = File.write(beam_submit_fixture_path, :ecapnp_message.write(beam_submit))
 
-IO.puts("BEAM decoded Rust fixtures and encoded state-vector result and submit request for Rust")
+
+{:ok, beam_cancel} = :ecapnp.set_root(:"JobRequest", :job_capnp)
+:ok = :ecapnp.set(:protocolVersion, 1, beam_cancel)
+_ = :ecapnp.set({:cancel, [{:jobId, "beam-cancel-fixture"}]}, beam_cancel)
+:ok = File.write(beam_cancel_fixture_path, :ecapnp_message.write(beam_cancel))
+
+{:ok, beam_status} = :ecapnp.set_root(:"JobRequest", :job_capnp)
+:ok = :ecapnp.set(:protocolVersion, 1, beam_status)
+_ = :ecapnp.set({:queryStatus, [{:jobId, "beam-status-fixture"}]}, beam_status)
+:ok = File.write(beam_status_fixture_path, :ecapnp_message.write(beam_status))
+
+IO.puts("BEAM decoded Rust fixtures and encoded submit/cancel/queryStatus requests and state-vector result for Rust")
