@@ -39,10 +39,11 @@ mod tests {
         let request = reader.get_root::<job_capnp::job_request::Reader>().unwrap();
 
         assert_eq!(request.get_protocol_version(), 1);
-        assert_eq!(
-            request.get_query_result().unwrap().get_job_id().unwrap(),
-            "job-round-trip"
-        );
+        let control = match request.which().unwrap() {
+            job_capnp::job_request::Which::QueryResult(control) => control,
+            _ => panic!("expected queryResult request"),
+        };
+        assert_eq!(control.get_job_id().unwrap(), "job-round-trip");
     }
 
     #[test]
@@ -76,18 +77,19 @@ mod tests {
         )
         .unwrap();
         let reply = reader.get_root::<job_capnp::job_reply::Reader>().unwrap();
-        let result = reply.get_result().unwrap();
+        let result = match reply.which().unwrap() {
+            job_capnp::job_reply::Which::Result(result) => result,
+            _ => panic!("expected result reply"),
+        };
         assert_eq!(result.get_job_id().unwrap(), "job-statevector");
         assert_eq!(result.get_backend_id().unwrap(), "cpu.statevector");
         assert_eq!(result.get_elapsed_nanos(), 42);
 
-        let amplitudes = result
-            .get_payload()
-            .unwrap()
-            .get_state_vector()
-            .unwrap()
-            .get_amplitudes()
-            .unwrap();
+        let payload = match result.get_payload().unwrap().which().unwrap() {
+            job_capnp::result_payload::Which::StateVector(state) => state,
+            _ => panic!("expected state-vector payload"),
+        };
+        let amplitudes = payload.get_amplitudes().unwrap();
         assert_eq!(amplitudes.len(), 2);
         assert_eq!(amplitudes.get(0).get_real(), 1.0);
         assert_eq!(amplitudes.get(0).get_imaginary(), 0.0);
