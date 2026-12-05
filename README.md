@@ -16,13 +16,13 @@ QOrchestrator owns job lifecycle and coordination. It does not implement quantum
 
 ## Current implementation: v0.1
 
-**CI:** Passing — [GitHub Actions run #54](https://github.com/quantulate-x/qorchestrator/actions/runs/47495349758)
+**CI:** Passing — [GitHub Actions run #55](https://github.com/quantulate-x/qorchestrator/actions/runs/47495570384)
 
 The first vertical slice is a **single-node** OTP application:
 
 - `QOrchestrator.Store` persists Elixir job terms in a local DETS table and synchronizes writes.
 - `QOrchestrator.Scheduler` enforces both an active-task limit and a maximum pending-queue length, rejecting new submissions with `:queue_full` when backpressured.
-- `QOrchestrator.RuntimeSupervisor` uses `:one_for_all` for the Task.Supervisor and Scheduler. If the scheduler fails, the task supervisor is restarted too, terminating its in-flight tasks before the scheduler reconstructs work from persisted records.
+- `QOrchestrator.RuntimeSupervisor` uses `:one_for_all` for the Task.Supervisor and Scheduler. If the scheduler fails, the task supervisor is restarted too, terminating its in-flight tasks before the scheduler reconstructs work from persisted records. A fault-injection integration test verifies this restart and recovery path.
 - A running job is recovered as queued. Its attempt count is retained and the next dispatch increments it.
 - A retry is persisted as `:retry_wait`; the retry timer is reconstructed as immediate queued work after a process restart.
 - Terminal states are `:completed`, `:failed`, and `:cancelled`.
