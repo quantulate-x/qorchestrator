@@ -530,11 +530,11 @@ mod tests {
 
         let mut options = capnp::message::ReaderOptions::new();
         options.traversal_limit_in_words = Some(0);
-        let reader = capnp::serialize::read_message(&mut Cursor::new(bytes), options).unwrap();
+        let result = capnp::serialize::read_message(&mut Cursor::new(bytes), options);
 
         assert!(
-            reader.get_root::<job_capnp::job_request::Reader>().is_err(),
-            "a zero-word traversal budget must reject access to the root struct"
+            result.is_err(),
+            "a zero-word traversal budget must reject the root message"
         );
     }
 
