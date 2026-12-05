@@ -11,8 +11,9 @@ defmodule QOrchestrator.Transport.CapnpFrameTest do
   end
 
   test "accepts even segment counts with the required table padding" do
-    message = <<1::unsigned-little-32, 1::unsigned-little-32, 1::unsigned-little-32,
-      0::unsigned-little-32, 0::64, 0::64>>
+    message =
+      <<1::unsigned-little-32, 1::unsigned-little-32, 1::unsigned-little-32,
+        0::unsigned-little-32, 0::64, 0::64>>
 
     assert {:ok, %{segment_count: 2, segment_words: [1, 1]}} =
              CapnpFrame.validate(message)
@@ -52,3 +53,4 @@ defmodule QOrchestrator.Transport.CapnpFrameTest do
              CapnpFrame.validate(message, max_bytes: 15)
   end
 end
+
