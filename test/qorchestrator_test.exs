@@ -79,7 +79,7 @@ defmodule QOrchestratorTest do
     end)
 
     {:ok, first} = Job.new("first", %{action: :sleep, milliseconds: 5_000})
-    {:ok, second} = Job.new("second", %{value: 2})
+    {:ok, second} = Job.new("second", %{action: :sleep, milliseconds: 5_000})
     {:ok, third} = Job.new("third", %{value: 3})
 
     assert {:ok, _} = Scheduler.submit(scheduler, first)
