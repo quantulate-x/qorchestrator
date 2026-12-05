@@ -16,7 +16,7 @@ QOrchestrator owns job lifecycle and coordination. It does not implement quantum
 
 ## Current implementation: v0.1
 
-**CI:** Passing — [GitHub Actions run #123](https://github.com/quantulate-x/qorchestrator/actions/runs/47503835249)
+**CI:** Passing — [GitHub Actions run #124](https://github.com/quantulate-x/qorchestrator/actions/runs/47503941292)
 
 The first vertical slice is a **single-node** OTP application:
 
