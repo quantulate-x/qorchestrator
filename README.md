@@ -16,7 +16,7 @@ QOrchestrator owns job lifecycle and coordination. It does not implement quantum
 
 ## Current implementation: v0.1
 
-**CI:** Passing — [GitHub Actions run #80](https://github.com/quantulate-x/qorchestrator/actions/runs/47501305397)
+**CI:** Passing — [GitHub Actions run #80](https://github.com/quantulate-x/qorchestrator/actions/runs/47501411913)
 
 The first vertical slice is a **single-node** OTP application:
 
@@ -81,7 +81,7 @@ State vectors and trajectories use explicit real/imaginary Float64 amplitudes. D
 
 ## Port framing primitive
 
-The Rust protocol crate exposes `qorchestrator_protocol::transport::{read_frame, write_frame}` for the future supervised BEAM Port boundary. Each frame uses a four-byte big-endian length prefix, matching Erlang Port `{packet, 4}`, followed by exactly one standard Cap'n Proto serialized message. The codec rejects empty frames, truncated headers/bodies, and frames larger than 64 MiB before allocating the payload buffer. This is only a tested framing primitive: there is not yet a sidecar executable, Port owner, request multiplexer, or runtime Cap'n Proto adapter in Elixir.
+The Rust protocol crate exposes `qorchestrator_protocol::transport::{read_frame, write_frame}` for the future supervised BEAM Port boundary. Each frame uses a four-byte big-endian length prefix, matching Erlang Port `{packet, 4}`, followed by exactly one standard Cap'n Proto serialized message. The codec rejects empty frames, truncated headers/bodies, and frames larger than 64 MiB before allocating the payload buffer. Rust tests also round-trip an actual Cap'n Proto `JobRequest` through this frame codec. CI run #95 passes both the BEAM interoperability probe and the Rust frame/protocol tests. This is only a tested framing primitive: there is not yet a sidecar executable, Port owner, request multiplexer, or runtime Cap'n Proto adapter in Elixir.
 
 ## Job and retry semantics
 
