@@ -1,6 +1,6 @@
 # Elixir Cap'n Proto Code Generator
 
-Status: Accepted for implementation; production codec remains unqualified.
+Status: Accepted; plugin bootstrap and schema metadata generation implemented, production codec remains unqualified.
 
 ## Context
 
@@ -50,8 +50,8 @@ Unsupported schema constructs must fail code generation with a useful error. The
 
 ## Delivery stages
 
-1. **Plugin bootstrap:** decode compiler requests and write a deterministic generated file; test invocation through `capnp compile -o ./capnpc-elixir:generated`.
-2. **Schema metadata generation:** emit deterministic Elixir modules for the current QCI and QOrchestrator schemas; test names, IDs, ordinals, offsets, and unions.
+1. **Plugin bootstrap:** completed. The Rust executable decodes compiler requests and writes deterministic Elixir files through `capnp compile`.
+2. **Schema metadata generation:** initial file/type identity metadata is implemented and compiled in CI. Field ordinals, offsets, types, and union metadata remain to be generated and tested.
 3. **BEAM runtime:** implement bounded primitive and pointer readers/writers, with adversarial input tests.
 4. **Generated accessors:** add specialized readers/builders and Rust↔BEAM conformance fixtures.
 5. **Performance qualification:** benchmark encode/decode throughput, latency, allocations, and retained binary memory against the current prototype and Rust implementation. Do not claim a speedup before measurement.
