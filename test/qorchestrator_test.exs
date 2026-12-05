@@ -87,12 +87,17 @@ defmodule QOrchestratorTest do
     assert cancelled.status == :cancelled
   end
 
-  test "recovers an interrupted running job after scheduler restart", %{
-    scheduler: scheduler,
-    store: store,
-    task_supervisor: task_supervisor
-  } do
-    GenServer.stop(scheduler)
+  test "recovers an interrupted running job from persisted state" do
+    suffix = System.unique_integer([:positive])
+    table = String.to_atom("qorch_recovery_store_#{suffix}")
+    store = String.to_atom("qorch_recovery_server_#{suffix}")
+    task_supervisor = String.to_atom("qorch_recovery_tasks_#{suffix}")
+    scheduler = String.to_atom("qorch_recovery_scheduler_#{suffix}")
+    path = Path.join(System.tmp_dir!(), "qorch-recovery-#{suffix}.dets")
+
+    start_supervised!({Store, path: path, table: table, name: store})
+    start_supervised!({Task.Supervisor, name: task_supervisor})
+
     {:ok, job} = Job.new("recover", %{value: :recovered}, max_attempts: 2)
     interrupted = Job.transition(job, :running, attempt: 1)
     assert :ok = Store.put(store, interrupted)
