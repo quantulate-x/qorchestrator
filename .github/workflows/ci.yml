@@ -63,11 +63,16 @@ jobs:
           test -s /tmp/ecapnp-generated/job_capnp.erl
           test -s qci_capnp.beam
           test -s job_capnp.beam
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Generate Rust-to-BEAM protocol fixture
+        run: cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- write /tmp/rust-request.bin
       - name: Exercise generated BEAM bindings from Elixir
         env:
           ERL_LIBS: /tmp/otp_libs
         run: |
-          elixir -pa /tmp/otp_libs/ecapnp-0.2/ebin -pa . beam/probe.exs
+          elixir -pa /tmp/otp_libs/ecapnp-0.2/ebin -pa . beam/probe.exs /tmp/rust-request.bin /tmp/beam-request.bin
+      - name: Verify BEAM-to-Rust protocol fixture
+        run: cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- read /tmp/beam-request.bin
 
   test:
     runs-on: ubuntu-latest
