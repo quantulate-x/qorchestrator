@@ -47,7 +47,7 @@ defmodule QOrchestratorTest do
 
   test "limits active work to configured concurrency", %{scheduler: scheduler} do
     for id <- 1..6 do
-      {:ok, job} = Job.new("job-#{id}", %{action: :sleep, milliseconds: 150})
+      {:ok, job} = Job.new("job-#{id}", %{action: :sleep, milliseconds: 5_000})
       assert {:ok, _} = Scheduler.submit(scheduler, job)
     end
 
