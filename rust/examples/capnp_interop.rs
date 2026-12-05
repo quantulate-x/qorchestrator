@@ -7,6 +7,7 @@ fn write_request(path: &str) -> Result<(), Box<dyn Error>> {
     {
         let mut request = message.init_root::<job_capnp::job_request::Builder>();
         request.set_protocol_version(1);
+        request.set_request_id(0x1020_3040_5060_7080);
         request
             .reborrow()
             .init_query_result()
@@ -24,6 +25,7 @@ fn write_statevector_reply(path: &str) -> Result<(), Box<dyn Error>> {
     {
         let mut reply = message.init_root::<job_capnp::job_reply::Builder>();
         reply.set_protocol_version(1);
+        reply.set_request_id(0x1122_3344_5566_7788);
 
         let mut result = reply.reborrow().init_result();
         result.set_job_id("rust-statevector-fixture");
@@ -59,6 +61,10 @@ fn read_request(path: &str) -> Result<(), Box<dyn Error>> {
         return Err("unexpected protocol version".into());
     }
 
+    if request.get_request_id() != 0x8877_6655_4433_2211 {
+        return Err("unexpected request correlation ID".into());
+    }
+
     match request.which()? {
         job_capnp::job_request::Which::QueryResult(control) => {
             let control = control?;
@@ -84,6 +90,10 @@ fn read_statevector_reply(path: &str) -> Result<(), Box<dyn Error>> {
 
     if reply.get_protocol_version() != 1 {
         return Err("unexpected protocol version".into());
+    }
+
+    if reply.get_request_id() != 0x99AA_BBCC_DDEE_FF00 {
+        return Err("unexpected reply correlation ID".into());
     }
 
     let result = match reply.which()? {
