@@ -16,7 +16,7 @@ QOrchestrator owns job lifecycle and coordination. It does not implement quantum
 
 ## Current implementation: v0.1
 
-**CI:** Passing — [GitHub Actions run 47493849645](https://github.com/quantulate-x/qorchestrator/actions/runs/47493849645)
+**CI:** Passing — [GitHub Actions run #54](https://github.com/quantulate-x/qorchestrator/actions/runs/47495349758)
 
 The first vertical slice is a **single-node** OTP application:
 
@@ -77,7 +77,7 @@ The default executor is deliberately unconfigured and returns an error. QOrchest
 
 The Cap'n Proto schema is in `schemas/job.capnp`. It imports QCI 1.0 from the exact revision recorded in `schemas/qci.commit`. It describes submit/cancel/status/result queries, QSim execution modes and seeds, QPlanner Auto/Explicit backend selection, and result variants matching QSim's execution output.
 
-State vectors and trajectories use explicit real/imaginary Float64 amplitudes. Detailed shots preserve shot order; aggregated counts preserve complete classical-register bit vectors. Large payloads have an opaque artifact-reference envelope, but protocol v1 does not standardize a blob codec or storage transport. CI compiles this schema against the pinned QCI schema and builds the generated Rust bindings in `rust/`. BEAM bindings, cross-language conformance fixtures, and runtime transport are not implemented yet. The current in-process Elixir scheduler still stores local Erlang terms.
+State vectors and trajectories use explicit real/imaginary Float64 amplitudes. Detailed shots preserve shot order; aggregated counts preserve complete classical-register bit vectors. Large payloads have an opaque artifact-reference envelope, but protocol v1 does not standardize a blob codec or storage transport. CI compiles this schema against the pinned QCI schema, builds the generated Rust bindings in `rust/`, and runs Cap'n Proto round-trip tests for result queries and complex state-vector amplitudes. BEAM bindings, cross-language conformance fixtures, and runtime transport are not implemented yet. The current in-process Elixir scheduler still stores local Erlang terms.
 
 ## Job and retry semantics
 
