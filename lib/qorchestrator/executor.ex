@@ -5,7 +5,7 @@ defmodule QOrchestrator.Executor do
   idempotent using the job ID and attempt number.
   """
 
-  @callback run(payload :: term(), attempt :: pos_integer()) ::
+  @callback run(job_id :: String.t(), payload :: term(), attempt :: pos_integer()) ::
               {:ok, term()} | {:error, term()}
 end
 
