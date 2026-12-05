@@ -31,7 +31,7 @@ defmodule QOrchestrator.Transport.CapnpFrameTest do
   end
 
   test "rejects truncated segment bodies and trailing bytes" do
-    truncated = <<0::unsigned-little-32, 1::unsigned-little-32, 0::64>>
+    truncated = <<0::unsigned-little-32, 1::unsigned-little-32>>
     trailing = <<0::unsigned-little-32, 0::unsigned-little-32, 0>>
 
     assert {:error, :truncated_segment_data} = CapnpFrame.validate(truncated)
@@ -45,10 +45,10 @@ defmodule QOrchestrator.Transport.CapnpFrameTest do
              CapnpFrame.validate(message, max_bytes: 7)
   end
 
-  test "rejects segment sizes whose aggregate exceeds the configured limit" do
+  test "applies the configured limit to the complete message" do
     message = <<0::unsigned-little-32, 1::unsigned-little-32, 0::64>>
 
-    assert {:error, :segment_data_too_large} =
-             CapnpFrame.validate(message, max_bytes: 8)
+    assert {:error, :message_too_large} =
+             CapnpFrame.validate(message, max_bytes: 15)
   end
 end
