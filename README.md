@@ -14,7 +14,9 @@ QOrchestrator owns job lifecycle and coordination. It does not implement quantum
 - Recovery of queued, retry-waiting, and interrupted running jobs after scheduler restart.
 - An executor behaviour for adapters that invoke QPlanner/QSim or remote workers.
 
-## Current implementation: v0.1\n\n<badge>CI passing</badge> [GitHub Actions run 47492554119](https://github.com/quantulate-x/qorchestrator/actions/runs/47492554119)
+## Current implementation: v0.1
+
+**CI:** Passing — [GitHub Actions run 47492554119](https://github.com/quantulate-x/qorchestrator/actions/runs/47492554119)
 
 The first vertical slice is a **single-node** OTP application:
 
