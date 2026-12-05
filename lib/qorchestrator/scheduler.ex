@@ -164,7 +164,7 @@ defmodule QOrchestrator.Scheduler do
 
               task =
                 Task.Supervisor.async_nolink(state.task_supervisor, fn ->
-                  apply(state.executor, :run, [running.payload, running.attempt])
+                  apply(state.executor, :run, [running.id, running.payload, running.attempt])
                 end)
 
               active = Map.put(state.active, task.ref, %{job: running, task: task})
