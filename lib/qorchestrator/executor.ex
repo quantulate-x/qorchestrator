@@ -13,5 +13,5 @@ defmodule QOrchestrator.Executor.Unconfigured do
   @behaviour QOrchestrator.Executor
 
   @impl true
-  def run(_payload, _attempt), do: {:error, :executor_not_configured}
+  def run(_job_id, _payload, _attempt), do: {:error, :executor_not_configured}
 end
