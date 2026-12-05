@@ -36,22 +36,14 @@ defmodule QOrchestrator.Scheduler do
 
     jobs = Store.all(store)
 
-    recovered =
-      Enum.map(jobs, fn
-        %Job{status: status} = job when status in [:running, :retry_wait] ->
-          recovered_job = Job.transition(job, :queued)
-          :ok = Store.put(store, recovered_job)
-          recovered_job
+    Enum.each(jobs, fn
+      %Job{status: status} = job when status in [:running, :retry_wait] ->
+        recovered_job = Job.transition(job, :queued)
+        :ok = Store.put(store, recovered_job)
 
-        job ->
-          job
-      end)
-
-    queue =
-      recovered
-      |> Enum.filter(&(&1.status == :queued))
-      |> Enum.map(& &1.id)
-      |> :queue.from_list()
+      _job ->
+        :ok
+    end)
 
     state = %{
       store: store,
@@ -60,7 +52,7 @@ defmodule QOrchestrator.Scheduler do
       max_concurrency: max_concurrency,
       max_queue_size: max_queue_size,
       retry_base_ms: retry_base_ms,
-      queue: queue,
+      queue: :queue.new(),
       active: %{}
     }
 
@@ -81,8 +73,7 @@ defmodule QOrchestrator.Scheduler do
 
           case Store.put(state.store, queued) do
             :ok ->
-              {:reply, {:ok, queued},
-               %{state | queue: :queue.in(queued.id, state.queue)} |> dispatch()}
+              {:reply, {:ok, queued}, dispatch(state)}
 
             error ->
               {:reply, error, state}
@@ -160,7 +151,7 @@ defmodule QOrchestrator.Scheduler do
       {:ok, %Job{status: :retry_wait} = job} ->
         queued = Job.transition(job, :queued)
         :ok = Store.put(state.store, queued)
-        {:noreply, %{state | queue: :queue.in(id, state.queue)} |> dispatch()}
+        {:noreply, dispatch(state)}
 
       _ ->
         {:noreply, state}
@@ -168,6 +159,8 @@ defmodule QOrchestrator.Scheduler do
   end
 
   defp dispatch(state) do
+    state = refill_queue(state)
+
     if map_size(state.active) >= state.max_concurrency do
       state
     else
@@ -195,6 +188,32 @@ defmodule QOrchestrator.Scheduler do
               dispatch(state)
           end
       end
+    end
+  end
+
+  defp refill_queue(state) do
+    available = state.max_queue_size - :queue.len(state.queue)
+
+    if available <= 0 do
+      state
+    else
+      reserved =
+        state.queue
+        |> :queue.to_list()
+        |> Kernel.++(Enum.map(state.active, fn {_ref, entry} -> entry.job.id end))
+        |> MapSet.new()
+
+      pending_ids =
+        state.store
+        |> Store.all()
+        |> Enum.filter(fn
+          %Job{status: :queued, id: id} -> not MapSet.member?(reserved, id)
+          _job -> false
+        end)
+        |> Enum.take(available)
+        |> Enum.map(& &1.id)
+
+      %{state | queue: :queue.join(state.queue, :queue.from_list(pending_ids))}
     end
   end
 
