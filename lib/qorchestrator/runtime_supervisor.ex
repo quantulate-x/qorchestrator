@@ -12,7 +12,10 @@ defmodule QOrchestrator.RuntimeSupervisor do
       {QOrchestrator.Scheduler,
        name: QOrchestrator.Scheduler,
        store: QOrchestrator.Store.Table,
-       task_supervisor: QOrchestrator.TaskSupervisor}
+       task_supervisor: QOrchestrator.TaskSupervisor,
+       executor: Application.get_env(:qorchestrator, :executor, QOrchestrator.Executor.Unconfigured),
+       max_concurrency: Application.get_env(:qorchestrator, :max_concurrency, System.schedulers_online()),
+       retry_base_ms: Application.get_env(:qorchestrator, :retry_base_ms, 100)}
     ]
 
     Supervisor.init(children, strategy: :one_for_all, max_restarts: 10, max_seconds: 10)
