@@ -350,6 +350,41 @@ mod tests {
     }
 
     #[test]
+    fn capnp_message_survives_port_frame() {
+        let mut message = capnp::message::Builder::new_default();
+        {
+            let mut request = message.init_root::<job_capnp::job_request::Builder>();
+            request.set_protocol_version(1);
+            request
+                .reborrow()
+                .init_query_result()
+                .set_job_id("port-frame-round-trip");
+        }
+
+        let mut capnp_bytes = Vec::new();
+        capnp::serialize::write_message(&mut capnp_bytes, &message).unwrap();
+
+        let mut framed = Vec::new();
+        transport::write_frame(&mut framed, &capnp_bytes).unwrap();
+        let payload = transport::read_frame(&mut framed.as_slice())
+            .unwrap()
+            .expect("one framed message");
+
+        let reader = capnp::serialize::read_message(
+            &mut Cursor::new(payload),
+            capnp::message::ReaderOptions::new(),
+        )
+        .unwrap();
+        let request = reader.get_root::<job_capnp::job_request::Reader>().unwrap();
+        assert_eq!(request.get_protocol_version(), 1);
+        let control = match request.which().unwrap() {
+            job_capnp::job_request::Which::QueryResult(control) => control.unwrap(),
+            _ => panic!("expected queryResult request"),
+        };
+        assert_eq!(control.get_job_id().unwrap(), "port-frame-round-trip");
+    }
+
+    #[test]
     fn rejects_truncated_capnp_message() {
         let mut message = capnp::message::Builder::new_default();
         {
