@@ -2,10 +2,10 @@ defmodule QOrchestrator.Transport.Port do
   @moduledoc """
   Supervised owner for one Rust sidecar OS process.
 
-  Erlang's packet-4 port mode adds/removes the four-byte big-endian frame.
-  The owner serializes writes, correlates replies by requestId, enforces
-  per-request deadlines, ignores late replies, and fails all in-flight calls
-  when the sidecar exits.
+  The owner implements four-byte big-endian framing itself so it can reject
+  an oversized frame before buffering its complete body. It serializes writes,
+  correlates replies by requestId, enforces per-request deadlines, ignores
+  late replies, and fails all in-flight calls when the sidecar exits.
 
   A production Cap'n Proto codec is intentionally not bundled yet. Inject a
   vetted implementation of QOrchestrator.Transport.Codec before enabling this
@@ -18,7 +18,7 @@ defmodule QOrchestrator.Transport.Port do
   @max_frame_bytes 64 * 1024 * 1024
   @max_request_id 0xFFFF_FFFF_FFFF_FFFF
 
-  defstruct [:port, :codec, :next_request_id, pending: %{}]
+  defstruct [:port, :codec, :next_request_id, pending: %{}, buffer: <<>>]
 
   def start_link(opts) do
     name = Keyword.get(opts, :name, __MODULE__)
@@ -52,17 +52,10 @@ defmodule QOrchestrator.Transport.Port do
         :binary,
         :use_stdio,
         :exit_status,
-        {:packet, 4},
-        {:packet_size, @max_frame_bytes},
         {:args, args}
       ])
 
-    {:ok,
-     %__MODULE__{
-       port: port,
-       codec: codec,
-       next_request_id: 1
-     }}
+    {:ok, %__MODULE__{port: port, codec: codec, next_request_id: 1}}
   end
 
   @impl true
@@ -73,13 +66,12 @@ defmodule QOrchestrator.Transport.Port do
       {:ok, payload}
       when is_binary(payload) and byte_size(payload) > 0 and
              byte_size(payload) <= @max_frame_bytes ->
-        case Port.command(state.port, payload) do
+        frame = <<byte_size(payload)::unsigned-big-32, payload::binary>>
+
+        case Port.command(state.port, frame) do
           true ->
             timer = Process.send_after(self(), {:request_timeout, request_id}, timeout)
-
-            pending =
-              Map.put(state.pending, request_id, %{from: from, timer: timer})
-
+            pending = Map.put(state.pending, request_id, %{from: from, timer: timer})
             {:noreply, %{state | pending: pending, next_request_id: next_id}}
 
           false ->
@@ -98,27 +90,14 @@ defmodule QOrchestrator.Transport.Port do
   end
 
   @impl true
-  def handle_info({port, {:data, payload}}, %{port: port} = state) do
-    case state.codec.decode_reply(payload) do
-      {:ok, request_id, reply} when is_integer(request_id) and request_id >= 0 ->
-        case Map.pop(state.pending, request_id) do
-          {nil, _pending} ->
-            Logger.debug("discarding late or unknown sidecar reply requestId=#{request_id}")
-            {:noreply, state}
+  def handle_info({port, {:data, data}}, %{port: port} = state) do
+    case consume_frames(state.buffer <> data, %{state | buffer: <<>>}) do
+      {:ok, next_state} ->
+        {:noreply, next_state}
 
-          {%{from: from, timer: timer}, pending} ->
-            Process.cancel_timer(timer)
-            GenServer.reply(from, {:ok, reply})
-            {:noreply, %{state | pending: pending}}
-        end
-
-      {:error, reason} ->
-        fail_pending(state.pending, {:error, {:protocol_error, reason}})
-        {:stop, {:protocol_error, reason}, %{state | pending: %{}}}
-
-      other ->
-        fail_pending(state.pending, {:error, {:invalid_codec_response, other}})
-        {:stop, :invalid_codec_response, %{state | pending: %{}}}
+      {:error, reason, next_state} ->
+        fail_pending(next_state.pending, {:error, {:protocol_error, reason}})
+        {:stop, {:protocol_error, reason}, %{next_state | pending: %{}}}
     end
   end
 
@@ -147,6 +126,53 @@ defmodule QOrchestrator.Transport.Port do
     end
 
     :ok
+  end
+
+  defp consume_frames(buffer, state) when byte_size(buffer) < 4 do
+    {:ok, %{state | buffer: buffer}}
+  end
+
+  defp consume_frames(<<length::unsigned-big-32, rest::binary>> = buffer, state) do
+    cond do
+      length == 0 ->
+        {:error, :empty_frame, state}
+
+      length > @max_frame_bytes ->
+        {:error, :frame_too_large, state}
+
+      byte_size(rest) < length ->
+        {:ok, %{state | buffer: buffer}}
+
+      true ->
+        <<payload::binary-size(length), remaining::binary>> = rest
+
+        case dispatch_reply(payload, state) do
+          {:ok, next_state} -> consume_frames(remaining, next_state)
+          {:error, reason, next_state} -> {:error, reason, next_state}
+        end
+    end
+  end
+
+  defp dispatch_reply(payload, state) do
+    case state.codec.decode_reply(payload) do
+      {:ok, request_id, reply} when is_integer(request_id) and request_id >= 0 ->
+        case Map.pop(state.pending, request_id) do
+          {nil, _pending} ->
+            Logger.debug("discarding late or unknown sidecar reply requestId=#{request_id}")
+            {:ok, state}
+
+          {%{from: from, timer: timer}, pending} ->
+            Process.cancel_timer(timer)
+            GenServer.reply(from, {:ok, reply})
+            {:ok, %{state | pending: pending}}
+        end
+
+      {:error, reason} ->
+        {:error, {:codec_error, reason}, state}
+
+      other ->
+        {:error, {:invalid_codec_response, other}, state}
+    end
   end
 
   defp allocate_request_id(candidate, pending) when candidate <= @max_request_id do
