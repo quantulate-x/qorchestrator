@@ -198,7 +198,7 @@ mod tests {
     }
 
     #[test]
-    fn detailed_shots_and_aggregated_counts_round_trip() {
+    fn aggregated_shot_counts_round_trip() {
         let mut message = capnp::message::Builder::new_default();
         {
             let mut reply = message.init_root::<job_capnp::job_reply::Builder>();
@@ -291,5 +291,59 @@ mod tests {
         assert_eq!(external.get_byte_length(), 4096);
         assert_eq!(external.get_sha256().unwrap(), digest);
         assert_eq!(external.get_codec_id().unwrap(), "vendor.codec.v1");
+    }
+
+    #[test]
+    fn detailed_shot_results_preserve_order_and_register_bits() {
+        let mut message = capnp::message::Builder::new_default();
+        {
+            let mut reply = message.init_root::<job_capnp::job_reply::Builder>();
+            reply.set_protocol_version(1);
+            let mut result = reply.reborrow().init_result();
+            result.set_job_id("job-detailed-shots");
+
+            let mut shots = result
+                .reborrow()
+                .init_payload()
+                .init_shot_results()
+                .init_results(2);
+
+            let mut first = shots.reborrow().get(0);
+            let mut first_bits = first.reborrow().init_classical_bits(2);
+            first_bits.set(0, true);
+            first_bits.set(1, false);
+
+            let mut second = shots.reborrow().get(1);
+            let mut second_bits = second.reborrow().init_classical_bits(2);
+            second_bits.set(0, false);
+            second_bits.set(1, true);
+        }
+
+        let mut bytes = Vec::new();
+        capnp::serialize::write_message(&mut bytes, &message).unwrap();
+        let reader = capnp::serialize::read_message(
+            &mut Cursor::new(bytes),
+            capnp::message::ReaderOptions::new(),
+        )
+        .unwrap();
+        let reply = reader.get_root::<job_capnp::job_reply::Reader>().unwrap();
+        let result = match reply.which().unwrap() {
+            job_capnp::job_reply::Which::Result(result) => result.unwrap(),
+            _ => panic!("expected result reply"),
+        };
+        let shots = match result.get_payload().unwrap().which().unwrap() {
+            job_capnp::result_payload::Which::ShotResults(value) => value.unwrap(),
+            _ => panic!("expected detailed shot-results payload"),
+        };
+        let results = shots.get_results().unwrap();
+        assert_eq!(results.len(), 2);
+
+        let first_bits = results.get(0).get_classical_bits().unwrap();
+        assert!(first_bits.get(0));
+        assert!(!first_bits.get(1));
+
+        let second_bits = results.get(1).get_classical_bits().unwrap();
+        assert!(!second_bits.get(0));
+        assert!(second_bits.get(1));
     }
 }
