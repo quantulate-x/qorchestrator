@@ -336,4 +336,15 @@ defmodule QOrchestrator.TransportPortTest do
              QOrchestrator.Transport.Port.request(port_name, "after-restart")
   end
 
+  defp eventually(fun, attempts \\ 100)
+  defp eventually(_fun, 0), do: false
+
+  defp eventually(fun, attempts) do
+    if fun.() do
+      true
+    else
+      Process.sleep(10)
+      eventually(fun, attempts - 1)
+    end
+  end
 end
