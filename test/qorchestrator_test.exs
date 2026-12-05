@@ -14,25 +14,17 @@ end
 defmodule QOrchestratorTest do
   use ExUnit.Case, async: false
 
-  alias QOrchestrator.{Job, RuntimeSupervisor, Scheduler, Store}
+  alias QOrchestrator.{Job, Scheduler, Store}
 
   setup do
     suffix = System.unique_integer([:positive])
     table = String.to_atom("qorch_store_#{suffix}")
     path = Path.join(System.tmp_dir!(), "qorch-#{suffix}.dets")
     store_name = String.to_atom("qorch_store_server_#{suffix}")
-    runtime_name = String.to_atom("qorch_runtime_#{suffix}")
-
     start_supervised!({Store, path: path, table: table, name: store_name})
 
-    start_supervised!(
-      Supervisor.child_spec(
-        {Task.Supervisor, name: String.to_atom("qorch_tasks_#{suffix}")},
-        id: :task_supervisor
-      )
-    )
-
     task_name = String.to_atom("qorch_tasks_#{suffix}")
+    start_supervised!({Task.Supervisor, name: task_name})
 
     start_supervised!(
       {Scheduler,
@@ -44,7 +36,7 @@ defmodule QOrchestratorTest do
        retry_base_ms: 1}
     )
 
-    {:ok, scheduler: String.to_atom("qorch_scheduler_#{suffix}"), store: store_name, path: path}
+    {:ok, scheduler: String.to_atom("qorch_scheduler_#{suffix}"), store: store_name, task_supervisor: task_name, path: path}
   end
 
   test "limits active work to configured concurrency", %{scheduler: scheduler} do
@@ -53,8 +45,9 @@ defmodule QOrchestratorTest do
       assert {:ok, _} = Scheduler.submit(scheduler, job)
     end
 
-    assert %{active: active, max_concurrency: 2} = Scheduler.stats(scheduler)
-    assert active <= 2
+    assert eventually(fn ->
+             %{active: 2, queued: 4} = Scheduler.stats(scheduler)
+           end)
   end
 
   test "retries a failed attempt and completes the job", %{scheduler: scheduler} do
@@ -86,6 +79,33 @@ defmodule QOrchestratorTest do
     assert eventually(fn -> Scheduler.stats(scheduler).active == 1 end)
     assert {:ok, cancelled} = Scheduler.cancel(scheduler, "cancel")
     assert cancelled.status == :cancelled
+  end
+
+
+  test "recovers an interrupted running job after scheduler restart", %{
+    scheduler: scheduler,
+    store: store,
+    task_supervisor: task_supervisor
+  } do
+    GenServer.stop(scheduler)
+    {:ok, job} = Job.new("recover", %{value: :recovered}, max_attempts: 2)
+    interrupted = Job.transition(job, :running, attempt: 1)
+    assert :ok = Store.put(store, interrupted)
+
+    start_supervised!(
+      {Scheduler,
+       name: scheduler,
+       store: store,
+       task_supervisor: task_supervisor,
+       executor: QOrchestrator.TestExecutor,
+       max_concurrency: 2,
+       retry_base_ms: 1}
+    )
+
+    assert eventually(fn ->
+             {:ok, recovered} = Scheduler.get(scheduler, "recover")
+             recovered.status == :completed and recovered.attempt == 2
+           end)
   end
 
   test "persists job state in DETS", %{store: store, path: path} do
