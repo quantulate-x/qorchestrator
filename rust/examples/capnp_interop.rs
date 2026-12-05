@@ -245,6 +245,96 @@ fn read_reply_control(path: &str, variant: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+
+fn read_result_payload(path: &str, variant: &str) -> Result<(), Box<dyn Error>> {
+    let bytes = fs::read(path)?;
+    let reader = capnp::serialize::read_message(
+        &mut Cursor::new(bytes),
+        capnp::message::ReaderOptions::new(),
+    )?;
+    let reply = reader.get_root::<job_capnp::job_reply::Reader>()?;
+    if reply.get_protocol_version() != 1 {
+        return Err("unexpected protocol version".into());
+    }
+    let result = match reply.which()? {
+        job_capnp::job_reply::Which::Result(value) => value?,
+        _ => return Err("expected result reply".into()),
+    };
+    let payload = result.get_payload()?;
+    match (variant, payload.which()?) {
+        ("trajectory", job_capnp::result_payload::Which::Trajectory(value)) => {
+            let value = value?;
+            if result.get_job_id()? != "beam-trajectory-fixture"
+                || result.get_backend_id()? != "cpu.trajectory"
+                || result.get_elapsed_nanos() != 789
+            {
+                return Err("unexpected trajectory metadata".into());
+            }
+            let state = value.get_state()?;
+            let bits = value.get_classical_bits()?;
+            let measurements = value.get_measurements()?;
+            if state.len() != 2 || state.get(0).get_real() != 0.25
+                || state.get(1).get_imaginary() != 0.75
+                || bits.len() != 2 || bits.get(0) || !bits.get(1)
+                || measurements.len() != 1
+                || measurements.get(0).get_operation_index() != 7
+                || measurements.get(0).get_qubit() != 1
+                || measurements.get(0).get_target() != 0
+                || !measurements.get(0).get_value()
+            { return Err("unexpected trajectory payload".into()); }
+        }
+        ("stabilizer", job_capnp::result_payload::Which::Stabilizer(value)) => {
+            let value = value?;
+            let bits = value.get_classical_bits()?;
+            let measurements = value.get_measurements()?;
+            let generators = value.get_stabilizer_generators()?;
+            if result.get_job_id()? != "beam-stabilizer-fixture"
+                || bits.len() != 1 || !bits.get(0)
+                || measurements.len() != 1
+                || measurements.get(0).get_operation_index() != 3
+                || generators.len() != 1 || generators.get(0)? != "+Z0"
+            { return Err("unexpected stabilizer payload".into()); }
+        }
+        ("shot-results", job_capnp::result_payload::Which::ShotResults(value)) => {
+            let value = value?;
+            let results = value.get_results()?;
+            if result.get_job_id()? != "beam-shot-results-fixture" || results.len() != 1 {
+                return Err("unexpected shot-results metadata".into());
+            }
+            let shot = results.get(0);
+            let bits = shot.get_classical_bits()?;
+            let generators = shot.get_stabilizer_generators()?;
+            if bits.len() != 1 || bits.get(0) || shot.get_measurements()?.len() != 0
+                || generators.len() != 1 || generators.get(0)? != "+Z0"
+            { return Err("unexpected shot-results payload".into()); }
+        }
+        ("shot-counts", job_capnp::result_payload::Which::ShotCounts(value)) => {
+            let value = value?;
+            let counts = value.get_counts()?;
+            if result.get_job_id()? != "beam-shot-counts-fixture"
+                || value.get_shots() != 12 || counts.len() != 1
+            { return Err("unexpected shot-counts metadata".into()); }
+            let bits = counts.get(0).get_classical_bits()?;
+            if bits.len() != 2 || bits.get(0) || !bits.get(1)
+                || counts.get(0).get_count() != 12
+            { return Err("unexpected shot-counts payload".into()); }
+        }
+        ("external", job_capnp::result_payload::Which::External(value)) => {
+            let value = value?;
+            if result.get_job_id()? != "beam-external-fixture"
+                || result.get_backend_id()? != "vendor.remote"
+                || value.get_artifact_id()? != "artifact-opaque-001"
+                || value.get_byte_length() != 4096
+                || value.get_sha256()?.as_slice() != vec![0xAB; 32]
+                || value.get_codec_id()? != "application/vnd.quantulatex.test-v1"
+            { return Err("unexpected external payload".into()); }
+        }
+        _ => return Err(format!("unexpected result payload: {variant}").into()),
+    }
+    println!("Rust decoded BEAM Cap'n Proto JobReply.result.{variant}");
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = env::args().collect();
     match args.get(1).map(String::as_str) {
@@ -257,12 +347,17 @@ fn main() -> Result<(), Box<dyn Error>> {
         Some("read-job-status") => read_reply_control(args.get(2).ok_or("missing input path")?, "status"),
         Some("read-rejected") => read_reply_control(args.get(2).ok_or("missing input path")?, "rejected"),
         Some("read-unavailable") => read_reply_control(args.get(2).ok_or("missing input path")?, "unavailable"),
+        Some("read-trajectory") => read_result_payload(args.get(2).ok_or("missing input path")?, "trajectory"),
+        Some("read-stabilizer") => read_result_payload(args.get(2).ok_or("missing input path")?, "stabilizer"),
+        Some("read-shot-results") => read_result_payload(args.get(2).ok_or("missing input path")?, "shot-results"),
+        Some("read-shot-counts") => read_result_payload(args.get(2).ok_or("missing input path")?, "shot-counts"),
+        Some("read-external") => read_result_payload(args.get(2).ok_or("missing input path")?, "external"),
         Some("write-statevector") => {
             write_statevector_reply(args.get(2).ok_or("missing output path")?)
         }
         Some("read-statevector") => {
             read_statevector_reply(args.get(2).ok_or("missing input path")?)
         }
-        _ => Err("usage: capnp_interop (write|read|read-submit|read-cancel|read-status|read-accepted|read-job-status|read-rejected|read-unavailable|write-statevector|read-statevector) PATH".into()),
+        _ => Err("usage: capnp_interop (write|read|read-submit|read-cancel|read-status|read-accepted|read-job-status|read-rejected|read-unavailable|read-trajectory|read-stabilizer|read-shot-results|read-shot-counts|read-external|write-statevector|read-statevector) PATH".into()),
     }
 }
