@@ -87,6 +87,70 @@ mod tests {
         }
     }
 
+
+    #[test]
+    fn submit_request_round_trips_qci_circuit_and_execution_contract() {
+        let mut message = capnp::message::Builder::new_default();
+        {
+            let mut request = message.init_root::<job_capnp::job_request::Builder>();
+            request.set_protocol_version(1);
+            let mut submission = request.reborrow().init_submit();
+            submission.set_job_id("job-submit");
+            submission.set_submitted_at_unix_ms(1_800_000_000_000);
+            submission.set_max_attempts(4);
+
+            let mut circuit = submission.reborrow().init_circuit();
+            circuit.set_ir_version("1.0");
+            circuit.set_num_qubits(2);
+            circuit.set_num_clbits(1);
+            circuit.init_operations(0);
+
+            let mut execution = submission.reborrow().init_execution();
+            execution.set_seed(99);
+            execution.set_state_vector(());
+
+            submission
+                .reborrow()
+                .init_backend_selection()
+                .set_automatic(());
+        }
+
+        let mut bytes = Vec::new();
+        capnp::serialize::write_message(&mut bytes, &message).unwrap();
+        let reader = capnp::serialize::read_message(
+            &mut Cursor::new(bytes),
+            capnp::message::ReaderOptions::new(),
+        )
+        .unwrap();
+        let request = reader.get_root::<job_capnp::job_request::Reader>().unwrap();
+        assert_eq!(request.get_protocol_version(), 1);
+
+        let submission = match request.which().unwrap() {
+            job_capnp::job_request::Which::Submit(value) => value.unwrap(),
+            _ => panic!("expected submit request"),
+        };
+        assert_eq!(submission.get_job_id().unwrap(), "job-submit");
+        assert_eq!(submission.get_submitted_at_unix_ms(), 1_800_000_000_000);
+        assert_eq!(submission.get_max_attempts(), 4);
+
+        let circuit = submission.get_circuit().unwrap();
+        assert_eq!(circuit.get_ir_version().unwrap(), "1.0");
+        assert_eq!(circuit.get_num_qubits(), 2);
+        assert_eq!(circuit.get_num_clbits(), 1);
+        assert_eq!(circuit.get_operations().unwrap().len(), 0);
+
+        let execution = submission.get_execution().unwrap();
+        assert_eq!(execution.get_seed(), 99);
+        assert!(matches!(
+            execution.which().unwrap(),
+            job_capnp::execution_request::Which::StateVector(())
+        ));
+        assert!(matches!(
+            submission.get_backend_selection().unwrap().which().unwrap(),
+            job_capnp::backend_selection::Which::Automatic(())
+        ));
+    }
+
     #[test]
     fn statevector_result_round_trips_complex_amplitudes() {
         let mut message = capnp::message::Builder::new_default();
