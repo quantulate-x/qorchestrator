@@ -16,7 +16,7 @@ QOrchestrator owns job lifecycle and coordination. It does not implement quantum
 
 ## Current implementation: v0.1
 
-**CI:** Passing — [GitHub Actions run #63](https://github.com/quantulate-x/qorchestrator/actions/runs/47495570384)
+**CI:** Passing — [GitHub Actions run #75](https://github.com/quantulate-x/qorchestrator/actions/runs/47497670249)
 
 The first vertical slice is a **single-node** OTP application:
 
@@ -77,7 +77,7 @@ The default executor is deliberately unconfigured and returns an error. QOrchest
 
 The Cap'n Proto schema is in `schemas/job.capnp`. It imports QCI 1.0 from the exact revision recorded in `schemas/qci.commit`. It describes submit/cancel/status/result queries, QSim execution modes and seeds, QPlanner Auto/Explicit backend selection, and result variants matching QSim's execution output.
 
-State vectors and trajectories use explicit real/imaginary Float64 amplitudes. Detailed shots preserve shot order; aggregated counts preserve complete classical-register bit vectors. Large payloads have an opaque artifact-reference envelope, but protocol v1 does not standardize a blob codec or storage transport. CI compiles this schema against the pinned QCI schema, builds the generated Rust bindings in `rust/`, and runs Cap'n Proto round-trip tests for queryResult requests and every result payload variant: state vectors, trajectories, stabilizer diagnostics, ordered detailed shots, aggregated counts, and external artifact descriptors. These tests verify complex amplitudes, measurement metadata, classical-register bit ordering, shot order, and artifact integrity metadata. BEAM bindings, cross-language conformance fixtures, and runtime transport are not implemented yet. The current in-process Elixir scheduler still stores local Erlang terms.
+State vectors and trajectories use explicit real/imaginary Float64 amplitudes. Detailed shots preserve shot order; aggregated counts preserve complete classical-register bit vectors. Large payloads have an opaque artifact-reference envelope, but protocol v1 does not standardize a blob codec or storage transport. CI compiles this schema against the pinned QCI schema, builds the generated Rust bindings in `rust/`, and runs Cap'n Proto round-trip tests for queryResult requests and every result payload variant: state vectors, trajectories, stabilizer diagnostics, ordered detailed shots, aggregated counts, and external artifact descriptors. These tests verify complex amplitudes, measurement metadata, classical-register bit ordering, shot order, and artifact integrity metadata. An isolated CI prototype generates BEAM modules for both schemas with the pinned `kaos/ecapnp` revision and exercises them from Elixir 1.17.3 / OTP 27.2. A bidirectional `queryResult` fixture now verifies Rust → BEAM decoding and BEAM → Rust decoding. This is an evaluation prototype only: `ecapnp` is not a production dependency, the test does not cover every union/result variant or malformed-message limits, and no supervised runtime transport is implemented. The in-process Elixir scheduler still stores local Erlang terms.
 
 ## Job and retry semantics
 
@@ -96,7 +96,7 @@ Cancellation kills the local task process. It cannot guarantee rollback of exter
 - QOrchestrator manages job lifecycle, retry, cancellation, and worker supervision around those components.
 - q9x remains the user-facing CLI composition layer.
 
-The current `QOrchestrator.Executor` is an integration seam, not yet a Cap'n Proto/Rust bridge. The accepted platform ADR requires Cap'n Proto for cross-language interchange. The adapter and schema will be implemented together in a later integration milestone; JSON is not introduced.
+The current `QOrchestrator.Executor` is an integration seam, not yet a runtime Cap'n Proto/Rust bridge. The accepted platform ADR requires Cap'n Proto for cross-language interchange. The experimental BEAM binding probe is isolated in CI and does not add a runtime dependency; the production adapter and supervised transport remain future work. JSON is not introduced.
 
 ## Development
 
