@@ -193,6 +193,7 @@ defmodule QOrchestrator.Scheduler do
   end
 
   defp complete(job, {:error, reason}, state), do: retry_or_fail(job, reason, state)
+
   defp complete(job, other, state),
     do: retry_or_fail(job, {:invalid_executor_result, other}, state)
 
