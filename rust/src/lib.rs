@@ -62,10 +62,10 @@ mod tests {
                 .init_payload()
                 .init_state_vector()
                 .init_amplitudes(2);
-            amplitudes.get(0).set_real(1.0);
-            amplitudes.get(0).set_imaginary(0.0);
-            amplitudes.get(1).set_real(0.0);
-            amplitudes.get(1).set_imaginary(0.5);
+            amplitudes.reborrow().get(0).set_real(1.0);
+            amplitudes.reborrow().get(0).set_imaginary(0.0);
+            amplitudes.reborrow().get(1).set_real(0.0);
+            amplitudes.reborrow().get(1).set_imaginary(0.5);
         }
 
         let mut bytes = Vec::new();
