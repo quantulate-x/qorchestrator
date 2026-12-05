@@ -162,18 +162,49 @@ fn read_submit_request(path: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+
+fn read_control_request(path: &str, expect_cancel: bool) -> Result<(), Box<dyn Error>> {
+    let bytes = fs::read(path)?;
+    let reader = capnp::serialize::read_message(
+        &mut Cursor::new(bytes),
+        capnp::message::ReaderOptions::new(),
+    )?;
+    let request = reader.get_root::<job_capnp::job_request::Reader>()?;
+    if request.get_protocol_version() != 1 {
+        return Err("unexpected protocol version".into());
+    }
+    let (control, expected_id) = if expect_cancel {
+        match request.which()? {
+            job_capnp::job_request::Which::Cancel(value) => (value?, "beam-cancel-fixture"),
+            _ => return Err("expected cancel request".into()),
+        }
+    } else {
+        match request.which()? {
+            job_capnp::job_request::Which::QueryStatus(value) => (value?, "beam-status-fixture"),
+            _ => return Err("expected queryStatus request".into()),
+        }
+    };
+    if control.get_job_id()? != expected_id {
+        return Err("unexpected control job id".into());
+    }
+    println!("Rust decoded BEAM Cap'n Proto {}", if expect_cancel { "JobRequest.cancel" } else { "JobRequest.queryStatus" });
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = env::args().collect();
     match args.get(1).map(String::as_str) {
         Some("write") => write_request(args.get(2).ok_or("missing output path")?),
         Some("read") => read_request(args.get(2).ok_or("missing input path")?),
         Some("read-submit") => read_submit_request(args.get(2).ok_or("missing input path")?),
+        Some("read-cancel") => read_control_request(args.get(2).ok_or("missing input path")?, true),
+        Some("read-status") => read_control_request(args.get(2).ok_or("missing input path")?, false),
         Some("write-statevector") => {
             write_statevector_reply(args.get(2).ok_or("missing output path")?)
         }
         Some("read-statevector") => {
             read_statevector_reply(args.get(2).ok_or("missing input path")?)
         }
-        _ => Err("usage: capnp_interop (write|read|read-submit|write-statevector|read-statevector) PATH".into()),
+        _ => Err("usage: capnp_interop (write|read|read-submit|read-cancel|read-status|write-statevector|read-statevector) PATH".into()),
     }
 }
