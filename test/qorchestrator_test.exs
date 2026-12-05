@@ -307,4 +307,33 @@ defmodule QOrchestrator.TransportPortTest do
 
     assert {:error, :timeout} = SidecarPort.request(name, "no-reply", 20)
   end
+  test "restarts the sidecar port owner after an owner crash" do
+    executable = System.find_executable("cat")
+    assert executable
+
+    suffix = System.unique_integer([:positive])
+    supervisor = String.to_atom("qorch_transport_supervisor_#{suffix}")
+    port_name = String.to_atom("qorch_transport_port_#{suffix}")
+
+    start_supervised!(
+      {QOrchestrator.Transport.Supervisor,
+       name: supervisor,
+       port_name: port_name,
+       executable: executable,
+       codec: QOrchestrator.TestPortCodec}
+    )
+
+    old_pid = Process.whereis(port_name)
+    assert is_pid(old_pid)
+    Process.exit(old_pid, :kill)
+
+    assert eventually(fn ->
+             new_pid = Process.whereis(port_name)
+             is_pid(new_pid) and new_pid != old_pid
+           end)
+
+    assert {:ok, "after-restart"} =
+             QOrchestrator.Transport.Port.request(port_name, "after-restart")
+  end
+
 end
