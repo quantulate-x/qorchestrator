@@ -25,11 +25,13 @@ rust_bytes = File.read!(rust_fixture_path)
 {:ok, rust_request} = :ecapnp.get_root(:"JobRequest", :job_capnp, rust_segments)
 
 1 = :ecapnp.get(:protocolVersion, rust_request)
+0x1020_3040_5060_7080 = :ecapnp.get(:requestId, rust_request)
 {:queryResult, rust_control} = :ecapnp.get(rust_request)
 "rust-to-beam-fixture" = :ecapnp.get(:jobId, rust_control)
 
 {:ok, beam_request} = :ecapnp.set_root(:"JobRequest", :job_capnp)
 :ok = :ecapnp.set(:protocolVersion, 1, beam_request)
+:ok = :ecapnp.set(:requestId, 0x8877_6655_4433_2211, beam_request)
 _ = :ecapnp.set({:queryResult, [{:jobId, "beam-to-rust-fixture"}]}, beam_request)
 
 beam_bytes = :ecapnp_message.write(beam_request)
@@ -48,6 +50,7 @@ statevector_bytes = File.read!(statevector_fixture_path)
 {:ok, reply} = :ecapnp.get_root(:"JobReply", :job_capnp, result_segments)
 
 1 = :ecapnp.get(:protocolVersion, reply)
+0x1122_3344_5566_7788 = :ecapnp.get(:requestId, reply)
 {:result, result} = :ecapnp.get(reply)
 "rust-statevector-fixture" = :ecapnp.get(:jobId, result)
 "cpu.statevector" = :ecapnp.get(:backendId, result)
@@ -63,6 +66,7 @@ true = :ecapnp.get(:imaginary, amplitude_1) == 0.5
 
 {:ok, beam_reply} = :ecapnp.set_root(:"JobReply", :job_capnp)
 :ok = :ecapnp.set(:protocolVersion, 1, beam_reply)
+:ok = :ecapnp.set(:requestId, 0x99AA_BBCC_DDEE_FF00, beam_reply)
 beam_result = :ecapnp.init(:result, :"JobResult", beam_reply)
 :ok = :ecapnp.set(:jobId, "beam-statevector-fixture", beam_result)
 :ok = :ecapnp.set(:backendId, "cpu.statevector", beam_result)
