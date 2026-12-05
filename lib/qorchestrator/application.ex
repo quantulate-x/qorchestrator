@@ -8,7 +8,9 @@ defmodule QOrchestrator.Application do
 
     children = [
       {QOrchestrator.Store,
-       path: Path.join(data_dir, "jobs.dets"), table: QOrchestrator.Store.Table},
+       path: Path.join(data_dir, "jobs.dets"),
+       table: QOrchestrator.Store.Table,
+       name: QOrchestrator.Store.Server},
       QOrchestrator.RuntimeSupervisor
     ]
 
