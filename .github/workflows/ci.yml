@@ -25,7 +25,7 @@ jobs:
       - name: Fetch pinned QCI schema
         run: |
           git init /tmp/qci-schema
-          git -C /tmp/qci-schema remote add origin https://github.com/quantulate-x/qci.git
+          git -C /tmp/qci-schema remote add origin https://github.com/quosep/qci.git
           git -C /tmp/qci-schema fetch --depth=1 origin "$(cat schemas/qci.commit)"
           git -C /tmp/qci-schema checkout FETCH_HEAD
       - name: Verify vendored QCI schema pin
@@ -101,7 +101,7 @@ jobs:
       - name: Fetch pinned QCI schema
         run: |
           git init /tmp/qci-schema
-          git -C /tmp/qci-schema remote add origin https://github.com/quantulate-x/qci.git
+          git -C /tmp/qci-schema remote add origin https://github.com/quosep/qci.git
           git -C /tmp/qci-schema fetch --depth=1 origin "$(cat schemas/qci.commit)"
           git -C /tmp/qci-schema checkout FETCH_HEAD
       - name: Verify vendored QCI schema pin
