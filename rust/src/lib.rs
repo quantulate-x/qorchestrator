@@ -47,6 +47,46 @@ mod tests {
         assert_eq!(control.get_job_id().unwrap(), "job-round-trip");
     }
 
+
+    #[test]
+    fn cancel_and_status_requests_round_trip_distinct_union_arms() {
+        for (job_id, expected_cancel) in [("job-cancel", true), ("job-status", false)] {
+            let mut message = capnp::message::Builder::new_default();
+            {
+                let mut request = message.init_root::<job_capnp::job_request::Builder>();
+                request.set_protocol_version(1);
+                if expected_cancel {
+                    request
+                        .reborrow()
+                        .init_cancel()
+                        .set_job_id(job_id);
+                } else {
+                    request
+                        .reborrow()
+                        .init_query_status()
+                        .set_job_id(job_id);
+                }
+            }
+
+            let mut bytes = Vec::new();
+            capnp::serialize::write_message(&mut bytes, &message).unwrap();
+            let reader = capnp::serialize::read_message(
+                &mut Cursor::new(bytes),
+                capnp::message::ReaderOptions::new(),
+            )
+            .unwrap();
+            let request = reader.get_root::<job_capnp::job_request::Reader>().unwrap();
+            assert_eq!(request.get_protocol_version(), 1);
+
+            let control = match (expected_cancel, request.which().unwrap()) {
+                (true, job_capnp::job_request::Which::Cancel(value)) => value.unwrap(),
+                (false, job_capnp::job_request::Which::QueryStatus(value)) => value.unwrap(),
+                _ => panic!("request decoded as the wrong union arm"),
+            };
+            assert_eq!(control.get_job_id().unwrap(), job_id);
+        }
+    }
+
     #[test]
     fn statevector_result_round_trips_complex_amplitudes() {
         let mut message = capnp::message::Builder::new_default();
