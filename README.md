@@ -1,0 +1,109 @@
+# Quantulate-X QOrchestrator
+
+Elixir/OTP job orchestration for Quantulate-X.
+
+QOrchestrator owns job lifecycle and coordination. It does not implement quantum simulation, backend selection, or local CPU batch execution.
+
+## Responsibilities
+
+- Durable local job records and lifecycle transitions.
+- Bounded scheduling with explicit concurrency limits.
+- Isolated worker tasks supervised by OTP.
+- Bounded retries with exponential delay.
+- Cancellation at the orchestration boundary.
+- Recovery of queued, retry-waiting, and interrupted running jobs after scheduler restart.
+- An executor behaviour for adapters that invoke QPlanner/QSim or remote workers.
+
+## Current implementation: v0.1
+
+The first vertical slice is a **single-node** OTP application:
+
+- `QOrchestrator.Store` persists Elixir job terms in a local DETS table and synchronizes writes.
+- `QOrchestrator.Scheduler` maintains a bounded in-memory dispatch queue and tracks active task monitors.
+- `QOrchestrator.RuntimeSupervisor` uses `:one_for_all` for the Task.Supervisor and Scheduler. If the scheduler fails, the task supervisor is restarted too, terminating its in-flight tasks before the scheduler reconstructs work from persisted records.
+- A running job is recovered as queued. Its attempt count is retained and the next dispatch increments it.
+- A retry is persisted as `:retry_wait`; the retry timer is reconstructed as immediate queued work after a process restart.
+- Terminal states are `:completed`, `:failed`, and `:cancelled`.
+
+This is not a distributed or highly available database. DETS is local-node storage; it does not replicate records, provide multi-node consensus, or protect against loss of the host's storage. The current queue is single-scheduler and single-node. Do not run multiple application instances against the same DETS file.
+
+## Quick start
+
+Set the executor adapter and scheduler limits in application configuration:
+
+```elixir
+config :qorchestrator,
+  executor: MyApp.QSimExecutor,
+  max_concurrency: 8,
+  retry_base_ms: 100
+```
+
+The adapter implements:
+
+```elixir
+defmodule MyApp.QSimExecutor do
+  @behaviour QOrchestrator.Executor
+
+  @impl true
+  def run(payload, attempt) do
+    # Convert the versioned job payload to QCI, plan with QPlanner,
+    # then dispatch the selected request to QSim/Parallel.
+    # Use the job ID and attempt in any external idempotency mechanism.
+    {:ok, %{accepted_attempt: attempt, payload: payload}}
+  end
+end
+```
+
+Create and submit a job:
+
+```elixir
+{:ok, job} = QOrchestrator.Job.new("job-0001", %{circuit_ref: "artifact-123"})
+{:ok, queued} = QOrchestrator.Scheduler.submit(QOrchestrator.Scheduler, job)
+{:ok, current} = QOrchestrator.Scheduler.get(QOrchestrator.Scheduler, queued.id)
+```
+
+Cancel a non-terminal job:
+
+```elixir
+{:ok, cancelled} = QOrchestrator.Scheduler.cancel(QOrchestrator.Scheduler, "job-0001")
+```
+
+The default executor is deliberately unconfigured and returns an error. QOrchestrator must not pretend that a QSim integration exists before the cross-language payload and process boundary are implemented.
+
+## Job and retry semantics
+
+Executors return `{:ok, result}` or `{:error, reason}`. A raised exception or process exit is observed as a worker failure. Failures are retried until `max_attempts` is reached; delay grows exponentially from `retry_base_ms`.
+
+Executors may be invoked more than once. A worker can finish an external side effect and crash before QOrchestrator persists completion. Therefore **exactly-once execution is not guaranteed**. Adapters must use the stable job ID as an idempotency key where the downstream system supports it. Results and payloads must remain reasonably small because they are stored as local Erlang terms.
+
+Cancellation kills the local task process. It cannot guarantee rollback of external work already accepted by QSim or a remote service. A future distributed protocol must define cancellation acknowledgement and terminal-state arbitration.
+
+## Component boundaries
+
+- QCI remains the canonical circuit model.
+- QPlanner selects a compatible backend.
+- QSim executes one request.
+- Parallel provides bounded in-process Rust execution for independent jobs.
+- QOrchestrator manages job lifecycle, retry, cancellation, and worker supervision around those components.
+- q9x remains the user-facing CLI composition layer.
+
+The current `QOrchestrator.Executor` is an integration seam, not yet a Cap'n Proto/Rust bridge. The accepted platform ADR requires Cap'n Proto for cross-language interchange. The adapter and schema will be implemented together in a later integration milestone; JSON is not introduced.
+
+## Development
+
+Requires Elixir 1.17+ and OTP 27+.
+
+```sh
+mix deps.get
+mix format
+mix test
+```
+
+## Roadmap
+
+1. **v0.1 — Single-node OTP core:** job persistence, bounded scheduler, task supervision, retries, cancellation, and restart recovery.
+2. **v0.2 — Rust boundary:** versioned Cap'n Proto job envelope and QPlanner/QSim/Parallel adapter with conformance tests.
+3. **v0.3 — Multi-node execution:** node membership, leases, duplicate suppression, failure detection, and durable distributed coordination.
+4. **v0.4 — RDMA data plane:** only after control protocol and buffer ownership contracts are stable.
+
+No throughput, availability, or speedup target is claimed until measured under a reproducible workload.
