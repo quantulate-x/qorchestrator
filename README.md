@@ -45,10 +45,10 @@ defmodule MyApp.QSimExecutor do
   @behaviour QOrchestrator.Executor
 
   @impl true
-  def run(payload, attempt) do
+  def run(job_id, payload, attempt) do
     # Convert the versioned job payload to QCI, plan with QPlanner,
     # then dispatch the selected request to QSim/Parallel.
-    # Use the job ID and attempt in any external idempotency mechanism.
+    # Use job_id as the downstream idempotency key.
     {:ok, %{accepted_attempt: attempt, payload: payload}}
   end
 end
