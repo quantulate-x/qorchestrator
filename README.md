@@ -1,6 +1,6 @@
-# Quantulate-X QOrchestrator
+# Quosep QOrchestrator
 
-Elixir/OTP job orchestration for Quantulate-X.
+Elixir/OTP job orchestration for Quosep.
 
 QOrchestrator owns job lifecycle and coordination. It does not implement quantum simulation, backend selection, or local CPU batch execution.
 
@@ -16,7 +16,7 @@ QOrchestrator owns job lifecycle and coordination. It does not implement quantum
 
 ## Current implementation: v0.1
 
-**CI:** Passing — [GitHub Actions run #176](https://github.com/quantulate-x/qorchestrator/actions/runs/47511708014)
+**CI:** Passing — [GitHub Actions run #176](https://github.com/quosep/qorchestrator/actions/runs/47511708014)
 
 The first vertical slice is a **single-node** OTP application:
 
@@ -98,7 +98,7 @@ Cancellation kills the local task process. It cannot guarantee rollback of exter
 - QSim executes one request.
 - Parallel provides bounded in-process Rust execution for independent jobs.
 - QOrchestrator manages job lifecycle, retry, cancellation, and worker supervision around those components.
-- q9x remains the user-facing CLI composition layer.
+- quosep remains the user-facing CLI composition layer.
 
 The current `QOrchestrator.Executor` is still an integration seam, not yet a runtime QPlanner/QSim bridge. `QOrchestrator.Transport.Port` is an injectable transport owner; it deliberately requires a codec implementation and does not bundle the unqualified `ecapnp` prototype. The Rust sidecar and production Cap'n Proto codec remain blocked on field-level generated readers/builders and a bounded BEAM wire runtime. The compiler-plugin direction is now selected; the generated metadata bootstrap is not yet a production codec. `QOrchestrator.Transport.CapnpFrame` now validates the standard Cap'n Proto segment table, segment count, aggregate body length, truncation, and trailing bytes before a schema reader is invoked; this is framing validation, not a substitute for pointer/traversal validation. JSON and Erlang External Term Format are not introduced as wire fallbacks.
 
