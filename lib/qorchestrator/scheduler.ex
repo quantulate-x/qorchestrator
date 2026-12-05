@@ -18,11 +18,16 @@ defmodule QOrchestrator.Scheduler do
     store = Keyword.fetch!(opts, :store)
     task_supervisor = Keyword.fetch!(opts, :task_supervisor)
     max_concurrency = Keyword.get(opts, :max_concurrency, System.schedulers_online())
+    max_queue_size = Keyword.get(opts, :max_queue_size, 10_000)
     executor = Keyword.get(opts, :executor, QOrchestrator.Executor.Unconfigured)
     retry_base_ms = Keyword.get(opts, :retry_base_ms, 100)
 
     unless is_integer(max_concurrency) and max_concurrency > 0 do
       raise ArgumentError, "max_concurrency must be a positive integer"
+    end
+
+    unless is_integer(max_queue_size) and max_queue_size > 0 do
+      raise ArgumentError, "max_queue_size must be a positive integer"
     end
 
     unless is_integer(retry_base_ms) and retry_base_ms >= 0 do
@@ -53,6 +58,7 @@ defmodule QOrchestrator.Scheduler do
       task_supervisor: task_supervisor,
       executor: executor,
       max_concurrency: max_concurrency,
+      max_queue_size: max_queue_size,
       retry_base_ms: retry_base_ms,
       queue: queue,
       active: %{}
@@ -68,15 +74,19 @@ defmodule QOrchestrator.Scheduler do
         {:reply, {:error, :already_exists}, state}
 
       {:error, :not_found} ->
-        queued = Job.transition(job, :queued)
+        if :queue.len(state.queue) >= state.max_queue_size do
+          {:reply, {:error, :queue_full}, state}
+        else
+          queued = Job.transition(job, :queued)
 
-        case Store.put(state.store, queued) do
-          :ok ->
-            {:reply, {:ok, queued},
-             %{state | queue: :queue.in(queued.id, state.queue)} |> dispatch()}
+          case Store.put(state.store, queued) do
+            :ok ->
+              {:reply, {:ok, queued},
+               %{state | queue: :queue.in(queued.id, state.queue)} |> dispatch()}
 
-          error ->
-            {:reply, error, state}
+            error ->
+              {:reply, error, state}
+          end
         end
     end
   end
@@ -117,7 +127,8 @@ defmodule QOrchestrator.Scheduler do
      %{
        queued: :queue.len(state.queue),
        active: map_size(state.active),
-       max_concurrency: state.max_concurrency
+       max_concurrency: state.max_concurrency,
+       max_queue_size: state.max_queue_size
      }, state}
   end
 
