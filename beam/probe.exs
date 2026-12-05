@@ -33,11 +33,12 @@ statevector_bytes = File.read!(statevector_fixture_path)
 "cpu.statevector" = :ecapnp.get(:backendId, result)
 123 = :ecapnp.get(:elapsedNanos, result)
 
-{:stateVector, statevector} = :ecapnp.get(:payload, result)
+payload = :ecapnp.get(:payload, result)
+{:stateVector, statevector} = :ecapnp.get(payload)
 [amplitude_0, amplitude_1] = :ecapnp.get(:amplitudes, statevector)
-1.0 = :ecapnp.get(:real, amplitude_0)
-0.0 = :ecapnp.get(:imaginary, amplitude_0)
-0.0 = :ecapnp.get(:real, amplitude_1)
-0.5 = :ecapnp.get(:imaginary, amplitude_1)
+true = :ecapnp.get(:real, amplitude_0) == 1.0
+true = :ecapnp.get(:imaginary, amplitude_0) == 0.0
+true = :ecapnp.get(:real, amplitude_1) == 0.0
+true = :ecapnp.get(:imaginary, amplitude_1) == 0.5
 
 IO.puts("BEAM decoded Rust queryResult and state-vector result fixtures")
