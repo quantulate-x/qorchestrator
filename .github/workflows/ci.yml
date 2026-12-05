@@ -119,10 +119,14 @@ jobs:
           cargo build --manifest-path tools/capnpc-elixir/Cargo.toml
           mkdir -p target/elixir-generated
           capnp compile \
-            -I /tmp/qci-schema/schemas \
             -o "${GITHUB_WORKSPACE}/tools/capnpc-elixir/target/debug/capnpc-elixir:target/elixir-generated" \
             --src-prefix=schemas \
-            schemas/qci.capnp schemas/job.capnp
+            schemas/qci.capnp
+          capnp compile \
+            -I schemas \
+            -o "${GITHUB_WORKSPACE}/tools/capnpc-elixir/target/debug/capnpc-elixir:target/elixir-generated" \
+            --src-prefix=schemas \
+            schemas/job.capnp
           test -s target/elixir-generated/qci.ex
           test -s target/elixir-generated/job.ex
           grep -q "QOrchestrator.Capnp.Generated.Qci" target/elixir-generated/qci.ex
