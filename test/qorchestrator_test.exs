@@ -56,6 +56,42 @@ defmodule QOrchestratorTest do
            end)
   end
 
+
+  test "rejects submissions when the pending queue is full", %{
+    store: store,
+    task_supervisor: task_supervisor
+  } do
+    scheduler = String.to_atom("qorch_backpressure_scheduler_#{System.unique_integer([:positive])}")
+
+    {:ok, pid} =
+      Scheduler.start_link(
+        name: scheduler,
+        store: store,
+        task_supervisor: task_supervisor,
+        executor: QOrchestrator.TestExecutor,
+        max_concurrency: 1,
+        max_queue_size: 1,
+        retry_base_ms: 1
+      )
+
+    on_exit(fn ->
+      if Process.alive?(pid), do: GenServer.stop(pid)
+    end)
+
+    {:ok, first} = Job.new("first", %{action: :sleep, milliseconds: 5_000})
+    {:ok, second} = Job.new("second", %{value: 2})
+    {:ok, third} = Job.new("third", %{value: 3})
+
+    assert {:ok, _} = Scheduler.submit(scheduler, first)
+    assert eventually(fn -> Scheduler.stats(scheduler).active == 1 end)
+    assert {:ok, _} = Scheduler.submit(scheduler, second)
+    assert {:error, :queue_full} = Scheduler.submit(scheduler, third)
+    assert %{active: 1, queued: 1, max_queue_size: 1} = Scheduler.stats(scheduler)
+
+    assert {:ok, _} = Scheduler.cancel(scheduler, "first")
+    assert {:ok, _} = Scheduler.cancel(scheduler, "second")
+  end
+
   test "retries a failed attempt and completes the job", %{scheduler: scheduler} do
     {:ok, job} = Job.new("retry", %{action: :retry_once}, max_attempts: 2)
     assert {:ok, _} = Scheduler.submit(scheduler, job)
