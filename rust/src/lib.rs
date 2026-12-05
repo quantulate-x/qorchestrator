@@ -141,7 +141,10 @@ mod tests {
         };
 
         assert_eq!(trajectory.get_state().unwrap().get(0).get_imaginary(), 1.0);
-        assert_eq!(trajectory.get_classical_bits().unwrap().to_vec(), vec![true, false]);
+        let bits = trajectory.get_classical_bits().unwrap();
+        assert_eq!(bits.len(), 2);
+        assert!(bits.get(0));
+        assert!(!bits.get(1));
         let measurement = trajectory.get_measurements().unwrap().get(0);
         assert_eq!(measurement.get_operation_index(), 7);
         assert_eq!(measurement.get_qubit(), 2);
@@ -185,7 +188,10 @@ mod tests {
             _ => panic!("expected stabilizer payload"),
         };
 
-        assert_eq!(stabilizer.get_classical_bits().unwrap().to_vec(), vec![false, true]);
+        let bits = stabilizer.get_classical_bits().unwrap();
+        assert_eq!(bits.len(), 2);
+        assert!(!bits.get(0));
+        assert!(bits.get(1));
         let generators = stabilizer.get_stabilizer_generators().unwrap();
         assert_eq!(generators.get(0).unwrap(), "Z0");
         assert_eq!(generators.get(1).unwrap(), "X1");
@@ -241,7 +247,10 @@ mod tests {
         };
         assert_eq!(counts.get_shots(), 5);
         let entry = counts.get_counts().unwrap().get(0);
-        assert_eq!(entry.get_classical_bits().unwrap().to_vec(), vec![true, false]);
+        let bits = entry.get_classical_bits().unwrap();
+        assert_eq!(bits.len(), 2);
+        assert!(bits.get(0));
+        assert!(!bits.get(1));
         assert_eq!(entry.get_count(), 5);
     }
 
