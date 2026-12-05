@@ -2,13 +2,13 @@ defmodule QOrchestrator.TestExecutor do
   @behaviour QOrchestrator.Executor
 
   @impl true
-  def run(%{action: :crash}, _attempt), do: exit(:simulated_worker_crash)
-  def run(%{action: :retry_once}, 1), do: {:error, :temporary}
-  def run(%{action: :sleep, milliseconds: ms}, _attempt) do
+  def run(_job_id, %{action: :crash}, _attempt), do: exit(:simulated_worker_crash)
+  def run(_job_id, %{action: :retry_once}, 1), do: {:error, :temporary}
+  def run(_job_id, %{action: :sleep, milliseconds: ms}, _attempt) do
     Process.sleep(ms)
     {:ok, :finished}
   end
-  def run(payload, _attempt), do: {:ok, payload}
+  def run(_job_id, payload, _attempt), do: {:ok, payload}
 end
 
 defmodule QOrchestratorTest do
