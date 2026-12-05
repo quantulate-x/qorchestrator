@@ -131,6 +131,9 @@ jobs:
           test -s target/elixir-generated/job.ex
           grep -q "QOrchestrator.Capnp.Generated.Qci" target/elixir-generated/qci.ex
           grep -q "QOrchestrator.Capnp.Generated.Job" target/elixir-generated/job.ex
+          grep -q "data_words:" target/elixir-generated/qci.ex
+          grep -q "pointer_count:" target/elixir-generated/job.ex
+          grep -q "value_type: :uint32" target/elixir-generated/qci.ex
       - uses: erlef/setup-beam@v1
         with:
           elixir-version: "1.17.3"
