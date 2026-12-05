@@ -276,6 +276,16 @@ defmodule QOrchestrator.TransportPortTest do
 
     assert {:ok, "alpha"} = SidecarPort.request(name, "alpha")
     assert {:ok, "beta"} = SidecarPort.request(name, "beta")
+
+    results =
+      1..16
+      |> Enum.map(fn index ->
+        Task.async(fn -> SidecarPort.request(name, Integer.to_string(index)) end)
+      end)
+      |> Task.await_many()
+
+    assert results ==
+             Enum.map(1..16, fn index -> {:ok, Integer.to_string(index)} end)
   end
 
   test "returns a typed timeout when the sidecar does not reply" do
