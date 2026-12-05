@@ -538,4 +538,58 @@ mod tests {
         );
     }
 
+
+    #[test]
+    fn transport_request_id_round_trips_independently_of_job_id() {
+        let mut request_message = capnp::message::Builder::new_default();
+        {
+            let mut request = request_message.init_root::<job_capnp::job_request::Builder>();
+            request.set_protocol_version(1);
+            request.set_request_id(0x1020_3040_5060_7080);
+            request
+                .reborrow()
+                .init_query_result()
+                .set_job_id("same-durable-job");
+        }
+
+        let mut request_bytes = Vec::new();
+        capnp::serialize::write_message(&mut request_bytes, &request_message).unwrap();
+        let request_reader = capnp::serialize::read_message(
+            &mut Cursor::new(request_bytes),
+            capnp::message::ReaderOptions::new(),
+        )
+        .unwrap();
+        let request = request_reader
+            .get_root::<job_capnp::job_request::Reader>()
+            .unwrap();
+        assert_eq!(request.get_request_id(), 0x1020_3040_5060_7080);
+        let control = match request.which().unwrap() {
+            job_capnp::job_request::Which::QueryResult(value) => value.unwrap(),
+            _ => panic!("expected queryResult request"),
+        };
+        assert_eq!(control.get_job_id().unwrap(), "same-durable-job");
+
+        let mut reply_message = capnp::message::Builder::new_default();
+        {
+            let mut reply = reply_message.init_root::<job_capnp::job_reply::Builder>();
+            reply.set_protocol_version(1);
+            reply.set_request_id(0x1020_3040_5060_7080);
+            let accepted = reply.reborrow().init_accepted();
+            accepted.set_job_id("same-durable-job");
+            accepted.set_state(job_capnp::job_state::Queued);
+        }
+
+        let mut reply_bytes = Vec::new();
+        capnp::serialize::write_message(&mut reply_bytes, &reply_message).unwrap();
+        let reply_reader = capnp::serialize::read_message(
+            &mut Cursor::new(reply_bytes),
+            capnp::message::ReaderOptions::new(),
+        )
+        .unwrap();
+        let reply = reply_reader
+            .get_root::<job_capnp::job_reply::Reader>()
+            .unwrap();
+        assert_eq!(reply.get_request_id(), 0x1020_3040_5060_7080);
+    }
+
 }
