@@ -1,4 +1,4 @@
- [rust_fixture_path, beam_fixture_path, statevector_fixture_path] = System.argv()
+ [rust_fixture_path, beam_fixture_path, statevector_fixture_path, beam_statevector_fixture_path] = System.argv()
 
 rust_bytes = File.read!(rust_fixture_path)
 {:ok, rust_segments, <<>>} = :ecapnp_message.read(rust_bytes)
@@ -41,4 +41,30 @@ true = :ecapnp.get(:imaginary, amplitude_0) == 0.0
 true = :ecapnp.get(:real, amplitude_1) == 0.0
 true = :ecapnp.get(:imaginary, amplitude_1) == 0.5
 
-IO.puts("BEAM decoded Rust queryResult and state-vector result fixtures")
+{:ok, beam_reply} = :ecapnp.set_root(:"JobReply", :job_capnp)
+:ok = :ecapnp.set(:protocolVersion, 1, beam_reply)
+_ =
+  :ecapnp.set(
+    {:result,
+     [
+       {:jobId, "beam-statevector-fixture"},
+       {:backendId, "cpu.statevector"},
+       {:elapsedNanos, 456},
+       {:payload,
+        [
+          {:stateVector,
+           [
+             {:amplitudes,
+              [
+                [{:real, 0.5}, {:imaginary, 0.0}],
+                [{:real, 0.0}, {:imaginary, -0.5}]
+              ]}
+           ]}
+        ]}
+     ]},
+    beam_reply
+  )
+
+:ok = File.write(beam_statevector_fixture_path, :ecapnp_message.write(beam_reply))
+
+IO.puts("BEAM decoded Rust results and encoded a state-vector result for Rust")
