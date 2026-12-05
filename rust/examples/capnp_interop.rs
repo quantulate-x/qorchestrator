@@ -19,7 +19,6 @@ fn write_request(path: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-
 fn write_statevector_reply(path: &str) -> Result<(), Box<dyn Error>> {
     let mut message = capnp::message::Builder::new_default();
     {
@@ -75,12 +74,60 @@ fn read_request(path: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn read_statevector_reply(path: &str) -> Result<(), Box<dyn Error>> {
+    let bytes = fs::read(path)?;
+    let reader = capnp::serialize::read_message(
+        &mut Cursor::new(bytes),
+        capnp::message::ReaderOptions::new(),
+    )?;
+    let reply = reader.get_root::<job_capnp::job_reply::Reader>()?;
+
+    if reply.get_protocol_version() != 1 {
+        return Err("unexpected protocol version".into());
+    }
+
+    let result = match reply.which()? {
+        job_capnp::job_reply::Which::Result(result) => result?,
+        _ => return Err("expected result reply".into()),
+    };
+
+    if result.get_job_id()? != "beam-statevector-fixture"
+        || result.get_backend_id()? != "cpu.statevector"
+        || result.get_elapsed_nanos() != 456
+    {
+        return Err("unexpected state-vector result metadata".into());
+    }
+
+    let statevector = match result.get_payload()?.which()? {
+        job_capnp::result_payload::Which::StateVector(value) => value?,
+        _ => return Err("expected state-vector payload".into()),
+    };
+    let amplitudes = statevector.get_amplitudes()?;
+
+    if amplitudes.len() != 2
+        || amplitudes.get(0).get_real() != 0.5
+        || amplitudes.get(0).get_imaginary() != 0.0
+        || amplitudes.get(1).get_real() != 0.0
+        || amplitudes.get(1).get_imaginary() != -0.5
+    {
+        return Err("unexpected state-vector amplitudes".into());
+    }
+
+    println!("Rust decoded BEAM Cap'n Proto JobReply.result.stateVector");
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = env::args().collect();
     match args.get(1).map(String::as_str) {
         Some("write") => write_request(args.get(2).ok_or("missing output path")?),
         Some("read") => read_request(args.get(2).ok_or("missing input path")?),
-        Some("write-statevector") => write_statevector_reply(args.get(2).ok_or("missing output path")?),
-        _ => Err("usage: capnp_interop (write|read|write-statevector) PATH".into()),
+        Some("write-statevector") => {
+            write_statevector_reply(args.get(2).ok_or("missing output path")?)
+        }
+        Some("read-statevector") => {
+            read_statevector_reply(args.get(2).ok_or("missing input path")?)
+        }
+        _ => Err("usage: capnp_interop (write|read|write-statevector|read-statevector) PATH".into()),
     }
 }
