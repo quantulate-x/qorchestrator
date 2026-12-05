@@ -576,7 +576,7 @@ mod tests {
             reply.set_request_id(0x1020_3040_5060_7080);
             let accepted = reply.reborrow().init_accepted();
             accepted.set_job_id("same-durable-job");
-            accepted.set_state(job_capnp::job_state::Queued);
+            accepted.set_state(job_capnp::JobState::Queued);
         }
 
         let mut reply_bytes = Vec::new();
