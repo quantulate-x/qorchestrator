@@ -56,12 +56,12 @@ defmodule QOrchestratorTest do
            end)
   end
 
-
   test "rejects submissions when the pending queue is full", %{
     store: store,
     task_supervisor: task_supervisor
   } do
-    scheduler = String.to_atom("qorch_backpressure_scheduler_#{System.unique_integer([:positive])}")
+    scheduler =
+      String.to_atom("qorch_backpressure_scheduler_#{System.unique_integer([:positive])}")
 
     {:ok, pid} =
       Scheduler.start_link(
