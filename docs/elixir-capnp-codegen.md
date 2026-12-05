@@ -12,10 +12,10 @@ The Elixir side must not parse `.capnp` source itself, and it must not depend on
 
 Implement a dedicated `capnpc-elixir` compiler plugin.
 
-- The plugin consumes the official, standard (unpacked) `CodeGeneratorRequest` from stdin and emits a standard `CodeGeneratorResponse` to stdout.
+- The plugin consumes the official, standard (unpacked) `CodeGeneratorRequest` from stdin. It writes generated source files into the output directory supplied by `capnp compile` (the compiler runs the plugin with that directory as its working directory).
 - The official compiler remains responsible for parsing schemas, resolving imports, assigning field layout, and constructing the request.
 - Implement the plugin executable in Rust, using the `capnp` crate's bundled `schema_capnp` bindings to bootstrap decoding of `CodeGeneratorRequest`. It emits Elixir source; this does not move the QOrchestrator runtime into Rust.
-- The plugin returns generated files in `CodeGeneratorResponse`; it does not write files directly and does not print diagnostics to stdout. Diagnostics go to stderr.
+- The plugin writes only its generated source files into the compiler-provided output directory. It does not use a Protobuf-style `CodeGeneratorResponse`. Diagnostics go to stderr; stdout is reserved for protocol/debug behavior defined by the Cap'n Proto tool, not generated file contents.
 - Generate modules only for the files explicitly requested by the compiler. Imported schemas are available as dependencies for name/type resolution but are not emitted unless requested.
 - Generated modules use compile-time-known type IDs, field ordinals, data/pointer offsets, discriminants, and type information. Accessors should be specialized for the schema rather than doing per-field name lookup or runtime schema interpretation.
 - Keep the runtime in BEAM/Elixir. Generated code delegates primitive wire operations and pointer traversal to a small runtime API with explicit limits. The runtime must validate pointers, segment bounds, list element sizes, nesting depth, and traversal budget before materializing values.
@@ -50,7 +50,7 @@ Unsupported schema constructs must fail code generation with a useful error. The
 
 ## Delivery stages
 
-1. **Plugin bootstrap:** decode compiler requests and emit a valid response; test invocation through `capnp compile`.
+1. **Plugin bootstrap:** decode compiler requests and write a deterministic generated file; test invocation through `capnp compile -o ./capnpc-elixir:generated`.
 2. **Schema metadata generation:** emit deterministic Elixir modules for the current QCI and QOrchestrator schemas; test names, IDs, ordinals, offsets, and unions.
 3. **BEAM runtime:** implement bounded primitive and pointer readers/writers, with adversarial input tests.
 4. **Generated accessors:** add specialized readers/builders and Rust↔BEAM conformance fixtures.
