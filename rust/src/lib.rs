@@ -512,4 +512,30 @@ mod tests {
         assert!(result.is_err());
     }
 
+
+    #[test]
+    fn capnp_reader_enforces_traversal_limit() {
+        let mut message = capnp::message::Builder::new_default();
+        {
+            let mut request = message.init_root::<job_capnp::job_request::Builder>();
+            request.set_protocol_version(1);
+            request
+                .reborrow()
+                .init_query_result()
+                .set_job_id("bounded-reader");
+        }
+
+        let mut bytes = Vec::new();
+        capnp::serialize::write_message(&mut bytes, &message).unwrap();
+
+        let mut options = capnp::message::ReaderOptions::new();
+        options.traversal_limit_in_words = Some(0);
+        let reader = capnp::serialize::read_message(&mut Cursor::new(bytes), options).unwrap();
+
+        assert!(
+            reader.get_root::<job_capnp::job_request::Reader>().is_err(),
+            "a zero-word traversal budget must reject access to the root struct"
+        );
+    }
+
 }
