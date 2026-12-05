@@ -53,4 +53,3 @@ defmodule QOrchestrator.Transport.CapnpFrameTest do
              CapnpFrame.validate(message, max_bytes: 15)
   end
 end
-
