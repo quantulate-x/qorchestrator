@@ -7,6 +7,8 @@ using QCI = import "/qci.capnp";
 
 struct JobRequest {
   protocolVersion @0 :UInt16;
+  # Transport-level correlation ID; independent of durable jobId.
+  requestId @5 :UInt64;
 
   union {
     submit @1 :JobSubmission;
@@ -59,6 +61,8 @@ struct JobControl {
 
 struct JobReply {
   protocolVersion @0 :UInt16;
+  # Echoes JobRequest.requestId for multiplexed Port calls.
+  requestId @6 :UInt64;
 
   union {
     accepted @1 :JobAccepted;
