@@ -113,7 +113,8 @@ defmodule QOrchestratorTest do
     assert eventually(fn ->
              {:ok, recovered} = Scheduler.get(scheduler, "recover")
              recovered.status == :completed and recovered.attempt == 2
-           end)
+           end),
+           "stored job: #{inspect(Store.get(store, "recover"))}; stats: #{inspect(Scheduler.stats(scheduler))}"
   end
 
   test "persists job state in DETS", %{store: store, path: path} do
