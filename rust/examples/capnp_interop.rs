@@ -206,7 +206,7 @@ fn read_reply_control(path: &str, variant: &str) -> Result<(), Box<dyn Error>> {
         ("accepted", job_capnp::job_reply::Which::Accepted(value)) => {
             let value = value?;
             if value.get_job_id()? != "beam-accepted-fixture"
-                || value.get_state()? != job_capnp::job_state::Queued
+                || value.get_state()? as u16 != 0
             {
                 return Err("unexpected accepted reply".into());
             }
@@ -214,7 +214,7 @@ fn read_reply_control(path: &str, variant: &str) -> Result<(), Box<dyn Error>> {
         ("status", job_capnp::job_reply::Which::Status(value)) => {
             let value = value?;
             if value.get_job_id()? != "beam-job-status-fixture"
-                || value.get_state()? != job_capnp::job_state::RetryWait
+                || value.get_state()? as u16 != 2
                 || value.get_attempt() != 2
                 || value.get_max_attempts() != 5
                 || value.get_updated_at_unix_ms() != 1_800_000_000_123
@@ -225,7 +225,7 @@ fn read_reply_control(path: &str, variant: &str) -> Result<(), Box<dyn Error>> {
         }
         ("rejected", job_capnp::job_reply::Which::Rejected(value)) => {
             let value = value?;
-            if value.get_code()? != job_capnp::rejection_code::QueueFull
+            if value.get_code()? as u16 != 2
                 || value.get_message()? != "bounded queue is full"
             {
                 return Err("unexpected rejected reply".into());
@@ -233,7 +233,7 @@ fn read_reply_control(path: &str, variant: &str) -> Result<(), Box<dyn Error>> {
         }
         ("unavailable", job_capnp::job_reply::Which::ResultUnavailable(value)) => {
             let value = value?;
-            if value.get_reason()? != job_capnp::result_unavailable_reason::NotCompleted
+            if value.get_reason()? as u16 != 1
                 || value.get_message()? != "job has not completed"
             {
                 return Err("unexpected resultUnavailable reply".into());
