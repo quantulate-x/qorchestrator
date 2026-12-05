@@ -46,17 +46,17 @@ defmodule QOrchestrator.Scheduler do
       |> Enum.filter(&(&1.status == :queued))
       |> :queue.from_list()
 
-    {:ok,
-     %{
-       store: store,
-       task_supervisor: task_supervisor,
-       executor: executor,
-       max_concurrency: max_concurrency,
-       retry_base_ms: retry_base_ms,
-       queue: queue,
-       active: %{}
-     }}
-    |> dispatch()
+    state = %{
+      store: store,
+      task_supervisor: task_supervisor,
+      executor: executor,
+      max_concurrency: max_concurrency,
+      retry_base_ms: retry_base_ms,
+      queue: queue,
+      active: %{}
+    }
+
+    {:ok, dispatch(state)}
   end
 
   @impl true
@@ -84,24 +84,21 @@ defmodule QOrchestrator.Scheduler do
         {:reply, {:error, :terminal_job}, state}
 
       {:ok, job} ->
-        {active, result} =
-          Enum.reduce(state.active, {state.active, :not_running}, fn {ref, entry},
-                                                                    {acc, found} ->
+        active =
+          Enum.reduce(state.active, state.active, fn {ref, entry}, acc ->
             if entry.job.id == id do
               Task.shutdown(entry.task, :brutal_kill)
               Process.demonitor(ref, [:flush])
-              {Map.delete(acc, ref), :running}
+              Map.delete(acc, ref)
             else
-              {acc, found}
+              acc
             end
           end)
 
         cancelled = Job.transition(job, :cancelled)
         :ok = Store.put(state.store, cancelled)
-        {:reply, {:ok, cancelled}, %{state | active: active, queue: remove_queued(state.queue, id)} |> dispatch()}
-        |> case do
-          {reply, next_state} -> {reply, next_state}
-        end
+        next_state = %{state | active: active, queue: remove_queued(state.queue, id)}
+        {:reply, {:ok, cancelled}, dispatch(next_state)}
 
       {:error, :not_found} ->
         {:reply, {:error, :not_found}, state}
@@ -170,7 +167,7 @@ defmodule QOrchestrator.Scheduler do
 
               task =
                 Task.Supervisor.async_nolink(state.task_supervisor, fn ->
-                  state.executor.run(running.payload, running.attempt)
+                  apply(state.executor, :run, [running.payload, running.attempt])
                 end)
 
               active = Map.put(state.active, task.ref, %{job: running, task: task})
