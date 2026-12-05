@@ -574,7 +574,7 @@ mod tests {
             let mut reply = reply_message.init_root::<job_capnp::job_reply::Builder>();
             reply.set_protocol_version(1);
             reply.set_request_id(0x1020_3040_5060_7080);
-            let accepted = reply.reborrow().init_accepted();
+            let mut accepted = reply.reborrow().init_accepted();
             accepted.set_job_id("same-durable-job");
             accepted.set_state(job_capnp::JobState::Queued);
         }
