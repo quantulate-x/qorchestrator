@@ -67,7 +67,8 @@ defmodule QOrchestrator.Scheduler do
 
         case Store.put(state.store, queued) do
           :ok ->
-            {:reply, {:ok, queued}, %{state | queue: :queue.in(queued.id, state.queue)} |> dispatch()}
+            {:reply, {:ok, queued},
+             %{state | queue: :queue.in(queued.id, state.queue)} |> dispatch()}
 
           error ->
             {:reply, error, state}
@@ -184,7 +185,8 @@ defmodule QOrchestrator.Scheduler do
   end
 
   defp complete(job, {:error, reason}, state), do: retry_or_fail(job, reason, state)
-  defp complete(job, other, state), do: retry_or_fail(job, {:invalid_executor_result, other}, state)
+  defp complete(job, other, state),
+    do: retry_or_fail(job, {:invalid_executor_result, other}, state)
 
   defp retry_or_fail(job, reason, state) do
     if job.attempt < job.max_attempts do
