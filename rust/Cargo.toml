@@ -1,0 +1,12 @@
+[package]
+name = "qorchestrator-protocol"
+version = "0.1.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+
+[dependencies]
+capnp = "0.20"
+
+[build-dependencies]
+capnpc = "0.20"
