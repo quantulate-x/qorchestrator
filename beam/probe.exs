@@ -1,4 +1,5 @@
- [rust_fixture_path, beam_fixture_path, statevector_fixture_path, beam_statevector_fixture_path, beam_submit_fixture_path] = System.argv()
+ [rust_fixture_path, beam_fixture_path, statevector_fixture_path, beam_statevector_fixture_path | optional_submit_path] = System.argv()
+beam_submit_fixture_path = List.first(optional_submit_path) || "/tmp/beam-submit.bin"
 
 rust_bytes = File.read!(rust_fixture_path)
 {:ok, rust_segments, <<>>} = :ecapnp_message.read(rust_bytes)
