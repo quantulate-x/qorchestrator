@@ -1,4 +1,4 @@
- [rust_fixture_path, beam_fixture_path, statevector_fixture_path, beam_statevector_fixture_path] = System.argv()
+ [rust_fixture_path, beam_fixture_path, statevector_fixture_path, beam_statevector_fixture_path, beam_submit_fixture_path] = System.argv()
 
 rust_bytes = File.read!(rust_fixture_path)
 {:ok, rust_segments, <<>>} = :ecapnp_message.read(rust_bytes)
@@ -59,4 +59,26 @@ _ = :ecapnp.set(:amplitudes, 2, beam_statevector)
 
 :ok = File.write(beam_statevector_fixture_path, :ecapnp_message.write(beam_reply))
 
-IO.puts("BEAM decoded Rust results and encoded a state-vector result for Rust")
+
+{:ok, beam_submit} = :ecapnp.set_root(:"JobRequest", :job_capnp)
+:ok = :ecapnp.set(:protocolVersion, 1, beam_submit)
+beam_submission = :ecapnp.init(:submit, :"JobSubmission", beam_submit)
+:ok = :ecapnp.set(:jobId, "beam-submit-fixture", beam_submission)
+:ok = :ecapnp.set(:submittedAtUnixMs, 1_800_000_000_000, beam_submission)
+:ok = :ecapnp.set(:maxAttempts, 4, beam_submission)
+
+beam_circuit = :ecapnp.init(:circuit, :"Circuit", beam_submission)
+:ok = :ecapnp.set(:irVersion, "1.0", beam_circuit)
+:ok = :ecapnp.set(:numQubits, 2, beam_circuit)
+:ok = :ecapnp.set(:numClbits, 1, beam_circuit)
+_ = :ecapnp.set(:operations, 0, beam_circuit)
+
+beam_execution = :ecapnp.init(:execution, :"ExecutionRequest", beam_submission)
+:ok = :ecapnp.set(:seed, 99, beam_execution)
+_ = :ecapnp.set({:stateVector, []}, beam_execution)
+
+beam_backend = :ecapnp.init(:backendSelection, :"BackendSelection", beam_submission)
+_ = :ecapnp.set({:automatic, []}, beam_backend)
+:ok = File.write(beam_submit_fixture_path, :ecapnp_message.write(beam_submit))
+
+IO.puts("BEAM decoded Rust fixtures and encoded state-vector result and submit request for Rust")
