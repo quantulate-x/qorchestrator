@@ -73,6 +73,12 @@ Cancel a non-terminal job:
 
 The default executor is deliberately unconfigured and returns an error. QOrchestrator must not pretend that a QSim integration exists before the cross-language payload and process boundary are implemented.
 
+## Wire schema status
+
+The initial Cap'n Proto job-control schema is in `schemas/job.capnp`. It imports QCI 1.0 from the exact revision recorded in `schemas/qci.commit`. It describes submit/cancel/status messages, QSim execution modes and seeds, and QPlanner Auto/Explicit backend selection.
+
+CI compiles this schema against the pinned QCI schema. This is schema validation only: generated Rust/BEAM bindings, cross-language conformance fixtures, and the runtime transport are not implemented yet. The current in-process Elixir scheduler still stores local Erlang terms.
+
 ## Job and retry semantics
 
 Executors return `{:ok, result}` or `{:error, reason}`. A raised exception or process exit is observed as a worker failure. Failures are retried until `max_attempts` is reached; delay grows exponentially from `retry_base_ms`.
