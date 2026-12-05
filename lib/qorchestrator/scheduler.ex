@@ -45,6 +45,7 @@ defmodule QOrchestrator.Scheduler do
     queue =
       recovered
       |> Enum.filter(&(&1.status == :queued))
+      |> Enum.map(& &1.id)
       |> :queue.from_list()
 
     state = %{
