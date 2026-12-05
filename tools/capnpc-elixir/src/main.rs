@@ -183,7 +183,7 @@ mod tests {
         );
 
         assert!(source.contains("defmodule QOrchestrator.Capnp.Generated.Job"));
-        assert!(source.contains("\\n  @schema_id 0x0000000000001234"));
+        assert!(source.contains("\n  @schema_id 0x0000000000001234"));
         assert!(!source.contains("\\\\  @schema_id"));
         assert!(source.contains("id: 0x000000000000abcd"));
         assert!(source.contains("kind: :struct"));
