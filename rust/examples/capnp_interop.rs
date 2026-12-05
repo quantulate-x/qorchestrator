@@ -1,6 +1,6 @@
 use std::{env, error::Error, fs, io::Cursor};
 
-use qorchestrator_protocol::job_capnp;
+use quosep_qorchestrator_protocol::job_capnp;
 
 fn write_request(path: &str) -> Result<(), Box<dyn Error>> {
     let mut message = capnp::message::Builder::new_default();
