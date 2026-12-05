@@ -31,9 +31,17 @@ defmodule QOrchestrator.RuntimeSupervisor do
            Application.get_env(:qorchestrator, :max_concurrency, System.schedulers_online())
          ),
        max_queue_size:
-         Keyword.get(opts, :max_queue_size, Application.get_env(:qorchestrator, :max_queue_size, 10_000)),
+         Keyword.get(
+           opts,
+           :max_queue_size,
+           Application.get_env(:qorchestrator, :max_queue_size, 10_000)
+         ),
        retry_base_ms:
-         Keyword.get(opts, :retry_base_ms, Application.get_env(:qorchestrator, :retry_base_ms, 100))}
+         Keyword.get(
+           opts,
+           :retry_base_ms,
+           Application.get_env(:qorchestrator, :retry_base_ms, 100)
+         )}
     ]
 
     Supervisor.init(children, strategy: :one_for_all, max_restarts: 10, max_seconds: 10)
