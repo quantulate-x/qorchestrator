@@ -72,11 +72,12 @@ jobs:
         env:
           ERL_LIBS: /tmp/otp_libs
         run: |
-          elixir -pa /tmp/otp_libs/ecapnp-0.2/ebin -pa . beam/probe.exs /tmp/rust-request.bin /tmp/beam-request.bin /tmp/rust-statevector.bin /tmp/beam-statevector.bin
+          elixir -pa /tmp/otp_libs/ecapnp-0.2/ebin -pa . beam/probe.exs /tmp/rust-request.bin /tmp/beam-request.bin /tmp/rust-statevector.bin /tmp/beam-statevector.bin /tmp/beam-submit.bin
       - name: Verify BEAM-to-Rust protocol fixtures
         run: |
           cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- read /tmp/beam-request.bin
           cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- read-statevector /tmp/beam-statevector.bin
+          cargo run --manifest-path rust/Cargo.toml --example capnp_interop -- read-submit /tmp/beam-submit.bin
 
   test:
     runs-on: ubuntu-latest
