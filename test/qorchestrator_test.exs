@@ -236,7 +236,6 @@ defmodule QOrchestratorTest do
   end
 end
 
-
 defmodule QOrchestrator.TestPortCodec do
   @behaviour QOrchestrator.Transport.Codec
 
@@ -263,6 +262,7 @@ defmodule QOrchestrator.TransportPortTest do
     assert executable
 
     name = String.to_atom("qorch_port_#{System.unique_integer([:positive])}")
+
     {:ok, pid} =
       SidecarPort.start_link(
         name: name,
@@ -293,6 +293,7 @@ defmodule QOrchestrator.TransportPortTest do
     assert executable
 
     name = String.to_atom("qorch_slow_port_#{System.unique_integer([:positive])}")
+
     {:ok, pid} =
       SidecarPort.start_link(
         name: name,
@@ -307,6 +308,7 @@ defmodule QOrchestrator.TransportPortTest do
 
     assert {:error, :timeout} = SidecarPort.request(name, "no-reply", 20)
   end
+
   test "restarts the sidecar port owner after an owner crash" do
     executable = System.find_executable("cat")
     assert executable
