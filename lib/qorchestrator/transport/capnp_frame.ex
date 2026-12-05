@@ -31,7 +31,11 @@ defmodule QOrchestrator.Transport.CapnpFrame do
     end
   end
 
-  defp validate_segment_table(<<count_minus_one::unsigned-little-32, rest::binary>>, max_segments, max_bytes) do
+  defp validate_segment_table(
+         <<count_minus_one::unsigned-little-32, rest::binary>>,
+         max_segments,
+         max_bytes
+       ) do
     segment_count = count_minus_one + 1
     padding_words = rem(count_minus_one, 2)
     table_bytes = (segment_count + padding_words) * 4
@@ -49,7 +53,7 @@ defmodule QOrchestrator.Transport.CapnpFrame do
           segment_data::binary>> = rest
 
         segment_words =
-          for <<words::unsigned-little-32 <- size_table::binary>>, do: words
+          for <<words::unsigned-little-32 <- size_table :: binary>>, do: words
 
         expected_data_bytes = Enum.sum(segment_words) * 8
 
