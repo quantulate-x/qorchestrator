@@ -11,7 +11,7 @@ defmodule QOrchestrator.RuntimeSupervisor do
       {Task.Supervisor, name: QOrchestrator.TaskSupervisor},
       {QOrchestrator.Scheduler,
        name: QOrchestrator.Scheduler,
-       store: QOrchestrator.Store.Table,
+       store: QOrchestrator.Store.Server,
        task_supervisor: QOrchestrator.TaskSupervisor,
        executor:
          Application.get_env(:qorchestrator, :executor, QOrchestrator.Executor.Unconfigured),
