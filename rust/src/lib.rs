@@ -346,4 +346,29 @@ mod tests {
         assert!(!second_bits.get(0));
         assert!(second_bits.get(1));
     }
+
+    #[test]
+    fn rejects_truncated_capnp_message() {
+        let mut message = capnp::message::Builder::new_default();
+        {
+            let mut request = message.init_root::<job_capnp::job_request::Builder>();
+            request.set_protocol_version(1);
+            request
+                .reborrow()
+                .init_query_result()
+                .set_job_id("truncated-message");
+        }
+
+        let mut bytes = Vec::new();
+        capnp::serialize::write_message(&mut bytes, &message).unwrap();
+        assert!(bytes.len() > 1);
+        bytes.truncate(bytes.len() - 1);
+
+        let result = capnp::serialize::read_message(
+            &mut Cursor::new(bytes),
+            capnp::message::ReaderOptions::new(),
+        );
+        assert!(result.is_err());
+    }
+
 }
