@@ -5,6 +5,17 @@ defmodule QOrchestrator.TestExecutor do
   def run(_job_id, %{action: :crash}, _attempt), do: exit(:simulated_worker_crash)
   def run(_job_id, %{action: :retry_once}, 1), do: {:error, :temporary}
 
+  def run(job_id, %{action: :supervisor_recovery, parent: parent}, 1) do
+    send(parent, {:worker_started, job_id, 1})
+    Process.sleep(5_000)
+    {:ok, :unexpected}
+  end
+
+  def run(job_id, %{action: :supervisor_recovery, parent: parent}, 2) do
+    send(parent, {:worker_started, job_id, 2})
+    {:ok, :recovered_after_restart}
+  end
+
   def run(_job_id, %{action: :sleep, milliseconds: ms}, _attempt) do
     Process.sleep(ms)
     {:ok, :finished}
@@ -149,6 +160,55 @@ defmodule QOrchestratorTest do
     assert eventually(fn ->
              {:ok, recovered} = Scheduler.get(scheduler, "recover")
              recovered.status == :completed and recovered.attempt == 2
+           end)
+  end
+
+  test "restarts the task supervisor and recovers running work after scheduler failure", %{
+    store: store
+  } do
+    suffix = System.unique_integer([:positive])
+    supervisor_name = String.to_atom("qorch_runtime_supervisor_#{suffix}")
+    scheduler_name = String.to_atom("qorch_runtime_scheduler_#{suffix}")
+    task_supervisor_name = String.to_atom("qorch_runtime_tasks_#{suffix}")
+
+    start_supervised!(
+      {QOrchestrator.RuntimeSupervisor,
+       name: supervisor_name,
+       scheduler_name: scheduler_name,
+       task_supervisor_name: task_supervisor_name,
+       store: store,
+       executor: QOrchestrator.TestExecutor,
+       max_concurrency: 1,
+       max_queue_size: 8,
+       retry_base_ms: 1}
+    )
+
+    old_scheduler = Process.whereis(scheduler_name)
+    old_task_supervisor = Process.whereis(task_supervisor_name)
+    {:ok, job} =
+      Job.new(
+        "supervisor-recovery",
+        %{action: :supervisor_recovery, parent: self()},
+        max_attempts: 3
+      )
+
+    assert {:ok, _} = Scheduler.submit(scheduler_name, job)
+    assert_receive {:worker_started, "supervisor-recovery", 1}, 1_000
+
+    Process.exit(old_scheduler, :kill)
+
+    assert eventually(fn ->
+             new_scheduler = Process.whereis(scheduler_name)
+             new_task_supervisor = Process.whereis(task_supervisor_name)
+             is_pid(new_scheduler) and new_scheduler != old_scheduler and
+               is_pid(new_task_supervisor) and new_task_supervisor != old_task_supervisor
+           end)
+
+    assert_receive {:worker_started, "supervisor-recovery", 2}, 1_000
+    assert eventually(fn ->
+             {:ok, recovered} = Scheduler.get(scheduler_name, "supervisor-recovery")
+             recovered.status == :completed and recovered.attempt == 2 and
+               recovered.result == :recovered_after_restart
            end)
   end
 
