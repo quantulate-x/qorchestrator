@@ -4,10 +4,12 @@ defmodule QOrchestrator.TestExecutor do
   @impl true
   def run(_job_id, %{action: :crash}, _attempt), do: exit(:simulated_worker_crash)
   def run(_job_id, %{action: :retry_once}, 1), do: {:error, :temporary}
+
   def run(_job_id, %{action: :sleep, milliseconds: ms}, _attempt) do
     Process.sleep(ms)
     {:ok, :finished}
   end
+
   def run(_job_id, payload, _attempt), do: {:ok, payload}
 end
 
@@ -36,7 +38,11 @@ defmodule QOrchestratorTest do
        retry_base_ms: 1}
     )
 
-    {:ok, scheduler: String.to_atom("qorch_scheduler_#{suffix}"), store: store_name, task_supervisor: task_name, path: path}
+    {:ok,
+     scheduler: String.to_atom("qorch_scheduler_#{suffix}"),
+     store: store_name,
+     task_supervisor: task_name,
+     path: path}
   end
 
   test "limits active work to configured concurrency", %{scheduler: scheduler} do
@@ -80,7 +86,6 @@ defmodule QOrchestratorTest do
     assert {:ok, cancelled} = Scheduler.cancel(scheduler, "cancel")
     assert cancelled.status == :cancelled
   end
-
 
   test "recovers an interrupted running job after scheduler restart", %{
     scheduler: scheduler,
